@@ -1,0 +1,107 @@
+# A sample playbook for a company that buys software and services. The positions are drafts for a
+# lawyer to correct, not legal advice. Raise `version` with every change, because a saved decision
+# names the version it was made under.
+#
+# `rule` lets the code decide. It handles lists of places and lengths of time, and it decides only
+# when the passage names exactly one value. A position without a rule is always left to a person.
+version: 1
+name: "Sample playbook for buying software and services"
+
+positions:
+  - clause: "Governing Law"
+    title: "Governing law"
+    standard: "Delaware or New York law."
+    fallback: "The law of another US state."
+    unacceptable: "The law of any other place."
+    rule:
+      kind: "place"
+      standard: ["Delaware", "New York"]
+      fallback: ["any US state"]
+    wording: >-
+      This Agreement is governed by the laws of the State of Delaware, without regard to its
+      conflict of laws rules.
+    if_missing: "Add our wording. Without it, a court decides which law applies."
+
+  - clause: "Renewal Term"
+    title: "Renewal"
+    standard: "Each renewal is at most 12 months."
+    fallback: "Each renewal is at most 24 months."
+    unacceptable: "A renewal is longer than 24 months."
+    rule:
+      kind: "length"
+      reads: "renewal term"
+      standard_at_most: "12 months"
+      fallback_at_most: "24 months"
+    wording: >-
+      After the initial term, this Agreement renews for successive terms of twelve (12) months each,
+      unless either party gives notice of non-renewal.
+    if_missing: "No change needed. The contract then ends with its term."
+
+  - clause: "Notice Period To Terminate Renewal"
+    title: "Notice to stop a renewal"
+    standard: "Notice is due at most 60 days before the term ends."
+    fallback: "Notice is due at most 90 days before the term ends."
+    unacceptable: "Notice is due earlier than 90 days before the term ends."
+    rule:
+      kind: "length"
+      reads: "notice period"
+      standard_at_most: "60 days"
+      fallback_at_most: "90 days"
+    wording: >-
+      Either party may prevent a renewal by written notice at least thirty (30) days before the end
+      of the then-current term.
+    if_missing: "Check whether the contract renews by itself. If it does, add our wording."
+
+  - clause: "Termination For Convenience"
+    title: "Ending the contract without cause"
+    standard: "We may end the contract without cause with at most 30 days' notice."
+    fallback: "Both parties may, and the supplier has to give at least 90 days' notice."
+    unacceptable: "Only the supplier may end the contract without cause."
+    wording: >-
+      Customer may terminate this Agreement for convenience at any time by giving thirty (30) days'
+      written notice. Supplier will refund prepaid fees for the time after termination.
+    if_missing: "Ask for our wording when the term is longer than 12 months."
+
+  - clause: "Anti-Assignment"
+    title: "Assignment"
+    standard: "Neither party may assign without consent, except to an affiliate or a buyer of its business."
+    fallback: "Consent is needed in every case and may not be unreasonably withheld."
+    unacceptable: "The supplier may assign freely, or we may not assign at all."
+    wording: >-
+      Neither party may assign this Agreement without the prior written consent of the other party,
+      which may not be unreasonably withheld, except to an affiliate or to a successor to all or
+      substantially all of its business.
+    if_missing: "Add our wording. Without it, the supplier may be free to transfer the contract."
+
+  - clause: "Cap On Liability"
+    title: "Liability cap"
+    standard: >-
+      The supplier's cap is at least the fees of 24 months and does not cover confidentiality, data
+      protection, and indemnities.
+    fallback: "The cap is at least the fees of 12 months, with the same exceptions."
+    unacceptable: "The cap is lower, or it also covers those exceptions."
+    wording: >-
+      Except for breaches of confidentiality or data protection obligations and for indemnification
+      obligations, each party's total liability under this Agreement will not exceed the fees paid
+      and payable in the twenty-four (24) months before the claim.
+    if_missing: "Check our own exposure. Without a cap, the liability of both parties is not limited."
+
+  - clause: "Audit Rights"
+    title: "Audit rights"
+    standard: "An audit of our records needs 30 days' notice and happens at most once a year."
+    fallback: "An audit needs at least 10 business days' notice."
+    unacceptable: "Audits without notice, or at our cost when nothing is found."
+    wording: >-
+      Supplier may audit Customer's records about its use of the services at most once a year, during
+      business hours, at Supplier's cost, and with at least thirty (30) days' written notice.
+    if_missing: "No change needed. Ask for a right to audit the supplier when it handles personal data."
+
+  - clause: "Insurance"
+    title: "Insurance"
+    standard: "The supplier keeps liability cover of at least $1,000,000 per claim and proves it on request."
+    fallback: "The supplier confirms in writing that it keeps the cover that is usual in its business."
+    unacceptable: "We have to insure risks of the supplier."
+    wording: >-
+      During the term, Supplier will maintain commercial general liability insurance of at least
+      $1,000,000 per occurrence and will send Customer a certificate of insurance on request.
+    if_missing: "Ask for our wording when the supplier works on our premises or handles our data."
