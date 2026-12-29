@@ -64,6 +64,9 @@ def verdict(rule: dict | None, *passage_list: str):
         ("arbitration in Paris, France", set()),
         ("the law of the country where the claim arises", set()),
         ("laws of Arkansas", {"Arkansas"}),
+        ("the laws of the United States of America", {"United States"}),
+        # a country in the name of a statute is not the one whose law governs
+        ("the law of the state of the site and the United States Trademark Act", set()),
         ("any Spanish translation follows the law of Chile", {"Chile"}),
     ],
 )
@@ -112,10 +115,20 @@ def test_renewal_terms(text, expected):
 
 
 @pytest.mark.parametrize(
-    "text", ["thirty (60) days' prior notice", "ten (10) business days' prior notice"]
+    "text",
+    [
+        "thirty (60) days' prior notice",
+        "ten (10) business days' prior notice",
+        "one month and fifteen (15) days' prior notice",
+    ],
 )
 def test_a_length_that_is_not_clear_is_not_read(text):
     assert read_notice_periods(text) is None
+
+
+def test_a_length_in_two_units_is_not_cut_short():
+    text = "renewed for an additional four (4) years and six (6) months"
+    assert read_renewal_terms(text) is None
 
 
 @pytest.mark.parametrize(

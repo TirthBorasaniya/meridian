@@ -5,6 +5,7 @@ A reader returns every value that the words allow. A rule decides only when ther
 a clause with two notice periods is left to a person.
 """
 
+import itertools
 import re
 from dataclasses import dataclass
 
@@ -85,7 +86,10 @@ def read_places(text: str) -> set[str]:
 
     named_set = without_parents_of(named_set)
     governing_set = without_parents_of(governing_set) & named_set
-    return governing_set if len(named_set) > 1 and governing_set else named_set
+    if len(named_set) > 1 and governing_set:
+        return governing_set
+    # a country can also stand in the name of a statute, next to the law of an unnamed state
+    return named_set - (set(PARENT_DICT.values()) - governing_set)
 
 
 # ============= Lengths of time =============
@@ -114,6 +118,7 @@ SINGLE_PATTERN = re.compile(
     r"|(?P<annual>annual|yearly)\s+(?:renewals?|extensions?|periods?|terms?|basis))\b",
     re.IGNORECASE,
 )
+JOINED_PATTERN = re.compile(r"\s*(?:,|and|,\s*and|plus)\s*", re.IGNORECASE)
 DAYS_PER_UNIT = {"day": 1, "week": 7, "month": 30, "year": 360}
 
 
@@ -175,6 +180,11 @@ def _durations(text: str) -> list[tuple[Duration, int, int, bool]]:
         # business days have no fixed length in calendar days
         o_clear &= (match["kind"] or "").lower() not in {"business", "working"}
         result.append((Duration(count, match["unit"].lower()), match.start(), match.end(), o_clear))
+    # "four years and six months" is one length, and half of it would be wrong
+    for index, (one, other) in enumerate(itertools.pairwise(result)):
+        if JOINED_PATTERN.fullmatch(text[one[2] : other[1]]) and one[0].unit != other[0].unit:
+            result[index] = (*one[:3], False)
+            result[index + 1] = (*other[:3], False)
     return result
 
 

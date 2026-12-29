@@ -347,7 +347,8 @@ reads the passages that the model is sure of, never the model's words. It decide
 exactly one value. Two values, a value in business days, digits that differ from the words, or an
 unsure passage go to the reviewer. The rules were written on the training contracts of CUAD. They are
 measured on the validation contracts against the values that people wrote down
-(`results/playbook_values.json`).
+(`results/playbook_values.json`). One rule was made stricter after a validation contract that the
+table leaves out: a country in the name of a statute does not count as the law that governs.
 Alternatives: a language model that judges every position (rejected for now: its mistakes would look
 like verdicts, and there is no test of them yet); the labels of ContractNLI (they are about
 confidentiality clauses, for which this playbook has no position; they fit a later check of free
