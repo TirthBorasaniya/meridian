@@ -167,6 +167,19 @@ describe("reading", () => {
     expect(screen.getAllByText("Your decision")).toHaveLength(4);
   });
 
+  it("redraws a passage that becomes sure", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const change = { progress: "reading", parts_read: 1, parts: 4 } as const;
+    let review = sampleReview(change);
+    open(review, { "GET /v1/contracts/c1": () => [200, review] });
+    const words = "unless notice is given.";
+    expect(await screen.findByText(words)).toHaveClass("unsure");
+    review = sampleReview(change);
+    for (const place of review.clauses[2]?.places ?? []) place.sure = true;
+    await vi.advanceTimersByTimeAsync(2000);
+    await waitFor(() => expect(screen.getByText(words)).not.toHaveClass("unsure"));
+  });
+
   it("says why nothing was checked", async () => {
     open(sampleReview({ progress: "not_checked", problem: "No clause model is set up." }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No clause model is set up.");

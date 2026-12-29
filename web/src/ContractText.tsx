@@ -49,12 +49,17 @@ interface ParagraphProps {
   onPick: (place: string) => void;
 }
 
-function hasSamePieces(one: ReviewParagraph, other: ReviewParagraph): boolean {
+function looksTheSame(before: ParagraphProps, after: ParagraphProps): boolean {
+  const pieces = after.paragraph.pieces;
   return (
-    one.pieces.length === other.pieces.length &&
-    one.pieces.every((piece, index) => {
-      const next = other.pieces[index];
-      return piece.text === next?.text && piece.places.join() === next.places.join();
+    before.paragraph.pieces.length === pieces.length &&
+    before.paragraph.pieces.every((piece, index) => {
+      const next = pieces[index];
+      return (
+        piece.text === next?.text &&
+        piece.places.join() === next.places.join() &&
+        piece.places.every((id) => before.places.get(id)?.sure === after.places.get(id)?.sure)
+      );
     })
   );
 }
@@ -106,5 +111,5 @@ const Paragraph = memo(
   (before, after) =>
     before.selected === after.selected &&
     before.onPick === after.onPick &&
-    hasSamePieces(before.paragraph, after.paragraph),
+    looksTheSame(before, after),
 );
