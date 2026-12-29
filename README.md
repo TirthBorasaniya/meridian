@@ -12,6 +12,26 @@ measured result yet.
 ## Results
 
 <!-- results:paper_search_dev:start -->
+QASPER v0.3, dev questions: 888 questions about 276 papers, with 21 passages in the median paper. Intervals are 95% and resample papers.
+
+| Method | Recall@5 | nDCG@10 | MRR@10 | Median time |
+|---|---|---|---|---|
+| Combined, then reranked | 0.699 (0.668 to 0.728) | 0.528 (0.507 to 0.548) | 0.469 (0.444 to 0.494) | 1504 ms |
+| Combined | 0.739 (0.711 to 0.766) | 0.587 (0.565 to 0.608) | 0.544 (0.517 to 0.571) | 100 ms |
+| Vector | 0.716 (0.689 to 0.743) | 0.572 (0.548 to 0.594) | 0.533 (0.506 to 0.559) | 28 ms |
+| Keyword (BM25) | 0.673 (0.640 to 0.703) | 0.514 (0.493 to 0.535) | 0.455 (0.430 to 0.480) | 70 ms |
+| First passages of the paper | 0.297 (0.263 to 0.330) | 0.236 (0.219 to 0.253) | 0.140 (0.128 to 0.152) |  |
+| Random order | 0.326 (0.310 to 0.342) | 0.283 (0.270 to 0.296) | 0.220 (0.208 to 0.231) |  |
+| Best possible order | 0.999 (0.998 to 1.000) | 0.952 (0.943 to 0.962) | 1.000 (1.000 to 1.000) |  |
+
+| Difference | Recall@5 | nDCG@10 |
+|---|---|---|
+| Vector minus keyword (BM25) | +0.044 (+0.013 to +0.076) | +0.057 (+0.037 to +0.078) |
+| Combined minus keyword (BM25) | +0.067 (+0.043 to +0.091) | +0.072 (+0.058 to +0.086) |
+| Combined minus vector | +0.023 (+0.000 to +0.046) | +0.015 (+0.001 to +0.029) |
+| Combined, then reranked minus combined | -0.041 (-0.071 to -0.011) | -0.059 (-0.079 to -0.038) |
+
+Run `2026-12-29T18-27-36Z_paper_search_dev`, commit `6b21fc2`, config `configs/eval/paper_search.yaml` (sha256 `a880ea494633`), Darwin arm64, arm.
 <!-- results:paper_search_dev:end -->
 
 These are the development questions, on which choices are made. The test questions have not been
@@ -29,6 +49,8 @@ opened. They give the final number once.
   The questions assume the paper ("Which datasets do they use?").
 - **Relevance.** A passage counts when it covers at least half of a marked paragraph. With several
   annotators, each measure takes the best one, as the dataset's own evaluator does.
+- **Measures.** Recall@5 is the share of the marked passages that are among the first five, and it
+  decides. nDCG@10 and MRR@10 also count how high the passages stand.
 - **Left out.** Questions for which no annotator found an answer, and questions whose evidence is
   only a figure, a table, or a section title. The results file counts both.
 - **Comparison rows.** The first passages of the paper, a random order, and the best order that any
