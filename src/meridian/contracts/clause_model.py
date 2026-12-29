@@ -56,6 +56,10 @@ class ReadingStoppedError(Exception):
     """Raised instead of an answer when the reading was stopped."""
 
 
+class ModelUnavailableError(RuntimeError):
+    """No clause model can run; the message is written for the person who runs the server."""
+
+
 # ============= Description =============
 
 
@@ -333,3 +337,29 @@ class LlamaClauseModel:
             min_logprob=min(value_list),
             none_probability=none_probability,
         )
+
+
+def load_clause_model(folder: str | Path, threads: int) -> ClauseModel:
+    """
+    Load the model in a folder.
+
+    Raises
+    ------
+    ModelUnavailableError
+        If the folder has no model, the model file is damaged, or llama.cpp is not installed.
+    """
+    if not (Path(folder).expanduser() / DESCRIPTION_FILE).is_file():
+        raise ModelUnavailableError(
+            "No clause model is set up. Set MERIDIAN_CLAUSE_MODEL to its folder and restart."
+        )
+    try:
+        return LlamaClauseModel(folder, threads)
+    except ImportError as error:
+        raise ModelUnavailableError(
+            "llama.cpp is not installed. Install the `contracts` extra and restart."
+        ) from error
+    except (OSError, ValueError) as error:
+        logger.exception("clause model not loaded")
+        raise ModelUnavailableError(
+            "The clause model could not be loaded. The log of the server has the reason."
+        ) from error

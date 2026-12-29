@@ -107,6 +107,10 @@ def _add_serve_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--port", type=int, default=8000)
 
 
+def _add_contracts_serve_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--port", type=int, default=8010)
+
+
 def _add_release_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--work-dir", default=".tmp/release")
 
@@ -264,6 +268,12 @@ COMMAND_LIST: list[CommandSpec] = [
         "meridian.serving.app:cli_serve",
         "run the FastAPI service",
         _add_serve_args,
+    ),
+    (
+        ("contracts", "serve"),
+        "meridian.contracts.app:cli_serve",
+        "run the contract review on this computer",
+        _add_contracts_serve_args,
     ),
 ]
 

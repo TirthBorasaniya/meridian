@@ -29,12 +29,22 @@ class State(StrEnum):
 
 @dataclass(frozen=True)
 class Answer:
-    """The model's answer about one clause type in one window, and the chance that it is right."""
+    """The model's answer about one clause type in one window.
+
+    `chance` is the probability that it is right, and from `threshold` it counts as sure. Both come
+    from the model folder.
+    """
 
     clause: str
     window: Span
     text: str
     chance: float
+    threshold: float
+
+    @property
+    def o_sure(self) -> bool:
+        """Whether the model is sure enough of its quotes."""
+        return self.chance >= self.threshold
 
 
 @dataclass(frozen=True)
@@ -86,9 +96,7 @@ def join_spans(span_list: Sequence[Span]) -> list[Span]:
     return joined
 
 
-def finding_of(
-    text: str, clause: str, answer_list: Sequence[Answer], window_count: int, threshold: float
-) -> Finding:
+def finding_of(text: str, clause: str, answer_list: Sequence[Answer], window_count: int) -> Finding:
     """
     Return what the answers about one clause type say.
 
@@ -102,8 +110,6 @@ def finding_of(
         The answers about this type so far.
     window_count : int
         Windows of the contract; fewer answers mean that the reading goes on.
-    threshold : float
-        Chance from which a quote counts as sure.
     """
     sure_list: list[Span] = []
     unsure_list: list[Span] = []
@@ -115,7 +121,7 @@ def finding_of(
         # one invented quote makes the whole answer doubtful
         o_broken = quote_list is None or not all(found_list)
         o_misquoted |= o_broken
-        target = unsure_list if o_broken or answer.chance < threshold else sure_list
+        target = sure_list if answer.o_sure and not o_broken else unsure_list
         target += [(start + a, start + b) for spans in found_list for a, b in spans]
     sure_list = join_spans(sure_list)
     unsure_list = [

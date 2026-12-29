@@ -29,11 +29,11 @@ WHOLE = (0, len(TEXT))
 
 def answer(quote_list, chance: float = 0.9, window=WHOLE) -> Answer:
     text = quote_list if isinstance(quote_list, str) else json.dumps(quote_list)
-    return Answer("Governing Law", window, text, chance)
+    return Answer("Governing Law", window, text, chance, threshold=0.5)
 
 
 def find(*answer_list: Answer, windows: int = 1):
-    return finding_of(TEXT, "Governing Law", answer_list, windows, threshold=0.5)
+    return finding_of(TEXT, "Governing Law", answer_list, windows)
 
 
 # ============= Prompt and windows =============

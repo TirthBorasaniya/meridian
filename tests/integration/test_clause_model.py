@@ -65,10 +65,9 @@ def test_the_saved_answers_give_the_finished_searches(model, saved):
                 # a missing key means that the windows or the prompt differ
                 row = saved["answers"][hashlib.sha256(prompt.encode()).hexdigest()]
                 chance = quote_chance(saved_reply(row), release.abstain)
-                answer_list.append(Answer(clause, (start, end), row["answer"], chance))
-            finding = finding_of(
-                text, clause, answer_list, len(window_list), release.abstain.threshold
-            )
+                threshold = release.abstain.threshold
+                answer_list.append(Answer(clause, (start, end), row["answer"], chance, threshold))
+            finding = finding_of(text, clause, answer_list, len(window_list))
             expected = example["result"]["findings"][clause]
             sure_list = [[place.start, place.end] for place in finding.place_list if place.o_sure]
             assert sure_list == expected["spans"]

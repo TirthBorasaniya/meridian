@@ -129,6 +129,7 @@ class Outcome(StrEnum):
     CONFIRM_MISSING = "confirm_missing"
     # the contract is still being read
     WAITING = "waiting"
+    NOT_CHECKED = "not_checked"
 
 
 @dataclass(frozen=True)
@@ -211,6 +212,8 @@ def check(position: Position, finding: Finding, text: str) -> Verdict:
     """
     if finding.state == State.WAITING:
         return Verdict(Outcome.WAITING, "The contract is still being read.")
+    if finding.state == State.NOT_CHECKED:
+        return Verdict(Outcome.NOT_CHECKED, "Nobody has looked for this clause.")
     if finding.state == State.NOT_FOUND:
         return Verdict(
             Outcome.CONFIRM_MISSING, "The model found no such clause. Check that it is missing."
