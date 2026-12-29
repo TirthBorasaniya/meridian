@@ -263,3 +263,17 @@ first (rejected: search can be measured without them).
 Consequences: the README describes what has a result or a test. A parked part returns with a
 results file. Before daily ingestion returns, its gate has to stop the batch on any error and
 compare with a fixed baseline.
+
+## D-014: The answer scores of August 2026 are withdrawn
+Status: accepted (2026-12-29)
+Context: until October 2026 the README gave RAGAS scores of 0.9285 for faithfulness, 0.7864 for
+context precision, and 0.9035 for answer relevancy. They belong to an earlier system that was
+removed. The run had 20 questions, and nine calls to the judge failed, so the first two are means
+over 14 and 17 questions. Over all 20, the faithfulness lies between 0.65 and 0.95, whatever the
+six missing scores were. The answer test that followed (E2) has a fault of its own: the agent
+removes the sentences that its judge rejects, and the test asks the same judge about the rest.
+Decision: the scores are not quoted any more, and E2 is not run in its present form. Its successor
+checks without a judge: every quote has to be in the passage word for word, and is compared with
+the passages that people marked.
+Alternatives: the scores with a caveat (rejected: they describe code that is gone).
+Consequences: there is no number for the quality of answers until the new test exists.

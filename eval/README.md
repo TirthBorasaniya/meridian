@@ -1,15 +1,18 @@
 # Evaluation datasets
 
-Datasets are committed once built and reviewed. Results computed from them are written only by
-the scripts under `src/meridian/eval/` into `results/`.
+The search methods are compared on QASPER, which `meridian eval papers` downloads
+(`configs/eval/paper_search.yaml`, D-012). The sets here belong to the agent and to parked
+experiments. Results are written only by the scripts under `src/meridian/eval/` into `results/`.
 
-| File | Set | Built by | Contents |
-|---|---|---|---|
-| `retrieval_set.jsonl` | R (R-full, with R-fast flagged by `in_fast`) | `meridian build-retrieval-set`, then `scripts/review_retrieval_set.py` | 150 questions with labeled spans |
-| `retrieval_set_meta.json` | R | same | generation statistics and the review summary |
-| `answer_set.jsonl` | A (A-fast flagged by `in_fast`) | migrated question set, references from `scripts/build_answer_references.py` | 75 questions; reference answers are drafted by the script and marked `reference_reviewed` after a manual check |
-| `out_of_scope.jsonl` | O | written by hand | 25 questions outside the corpus topic |
-| `cache_probes.jsonl` | E3 semantic cache probes | written by hand | paraphrase and near-miss question pairs |
+| File | Set | State |
+|---|---|---|
+| `answer_set.jsonl` | A, 75 questions for the agent | The questions exist. All reference answers are empty |
+| `out_of_scope.jsonl` | O, 25 questions outside the corpus topic, written by hand | Complete |
+| `cache_probes.jsonl` | 30 pairs of questions for the semantic cache, written by hand | Complete, its experiment is parked |
+| `retrieval_set.jsonl` | R, 150 questions that a model writes from passages | Never built, replaced by QASPER for the comparison |
+
+The sections below describe how R is built. The daily gate and the embedder experiment, both
+parked, still expect it.
 
 ## Retrieval set R
 
