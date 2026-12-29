@@ -322,7 +322,8 @@ can be replaced); numbers inside of the text (rejected: a quote would then diffe
 storing findings (rejected: they would be stale after a change of the playbook).
 Consequences: a killed reading loses at most one answer, and a test kills one. There is no login, so
 the server must not be opened to a network. A new rule in the reader needs a new `READER_VERSION`,
-because stored places refer to the text it wrote.
+because stored places refer to the text it wrote. A file that is uploaded again then becomes a new
+contract.
 
 ## D-017: A clause is found, unsure, not found, or not checked
 Status: accepted (2026-12-29)

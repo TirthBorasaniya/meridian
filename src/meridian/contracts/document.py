@@ -25,6 +25,16 @@ ZIP_START = b"PK\x03\x04"
 OLE_START = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 
 
+# Word files and PDFs use spaces that do not break a line. The clause model knows only plain ones,
+# and it writes nonsense about a text without any
+SPACE_DICT = dict.fromkeys([0x00A0, 0x1680, *range(0x2000, 0x200B), 0x202F, 0x205F, 0x3000], " ")
+
+
+def plain_spaces(text: str) -> str:
+    """Return text of the same length in which every kind of space is a plain one."""
+    return text.translate(SPACE_DICT)
+
+
 # ============= Types =============
 
 
@@ -122,7 +132,8 @@ def read_pdf(data: bytes, max_pages: int) -> ContractDocument:
     paragraph_list: list[Paragraph] = []
     for number, page_text in enumerate(page_list, start=1):
         # characters without a UTF-8 form cannot be stored or sent
-        clean = page_text.replace("\0", "").encode("utf-8", errors="ignore").decode("utf-8").strip()
+        clean = page_text.replace("\0", "").encode("utf-8", errors="ignore").decode("utf-8")
+        clean = plain_spaces(clean).strip()
         if not clean:
             continue
         text += PARAGRAPH_BREAK if text else ""

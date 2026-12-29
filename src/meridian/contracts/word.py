@@ -19,6 +19,7 @@ from meridian.contracts.document import (
     ContractDocument,
     Paragraph,
     UnreadableError,
+    plain_spaces,
 )
 from meridian.contracts.word_numbers import ParagraphNumber, W, WordNumbers
 
@@ -280,7 +281,7 @@ def read_word(data: bytes) -> ContractDocument:
     text = ""
     paragraph_list: list[Paragraph] = []
     for element in paragraphs_of(body):
-        content = collector.of(element)
+        content = plain_spaces(collector.of(element))
         # Word counts an empty paragraph as well when it has a number
         number = numbers.number_of(element.find(f"{W}pPr"))
         if not content.strip():

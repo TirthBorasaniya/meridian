@@ -26,14 +26,15 @@ MIGRATION_LIST = [
     CREATE TABLE contracts (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
-        sha256 TEXT NOT NULL UNIQUE,
+        sha256 TEXT NOT NULL,
         uploaded_utc TEXT NOT NULL,
         reader_version INTEGER NOT NULL,
         document_json TEXT NOT NULL,
         model_sha256 TEXT NOT NULL DEFAULT '',
         windows_json TEXT NOT NULL DEFAULT '[]',
         attempts INTEGER NOT NULL DEFAULT 0,
-        error TEXT NOT NULL DEFAULT ''
+        error TEXT NOT NULL DEFAULT '',
+        UNIQUE (sha256, reader_version)
     );
     CREATE TABLE answers (
         contract_id TEXT NOT NULL REFERENCES contracts (id),
@@ -157,7 +158,8 @@ class ContractStore:
         """
         Store an uploaded contract and return its id.
 
-        A file that is already there keeps its id, and a failed reading of it starts again.
+        A file that is already there keeps its id, and a failed reading of it starts again. After a
+        change of the reader it becomes a new contract, because places belong to the old text.
         """
         path = self.folder / "files" / f"{sha256}{FILE_SUFFIX_DICT[document.kind]}"
         if not path.exists():
@@ -168,7 +170,7 @@ class ContractStore:
             connection.execute(
                 "INSERT INTO contracts (id, name, sha256, uploaded_utc, reader_version,"
                 " document_json) VALUES (?, ?, ?, ?, ?, ?)"
-                " ON CONFLICT (sha256) DO UPDATE SET error = '', attempts = 0",
+                " ON CONFLICT (sha256, reader_version) DO UPDATE SET error = '', attempts = 0",
                 (
                     uuid.uuid4().hex,
                     name,
@@ -179,7 +181,8 @@ class ContractStore:
                 ),
             )
             row = connection.execute(
-                "SELECT id FROM contracts WHERE sha256 = ?", (sha256,)
+                "SELECT id FROM contracts WHERE sha256 = ? AND reader_version = ?",
+                (sha256, READER_VERSION),
             ).fetchone()
         return row["id"]
 

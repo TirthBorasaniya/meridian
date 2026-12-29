@@ -141,6 +141,16 @@ def test_a_pdf_keeps_the_page_of_every_paragraph():
     assert document.text[document.paragraphs[0].start :].startswith("Term. One year")
 
 
+def test_every_kind_of_space_becomes_a_plain_one_in_the_same_place():
+    text = "Law\u00a0of\u2003the\u202fState\u3000of Ohio"
+    document = read(word_file(paragraph(text)))
+    assert document.text == "Law of the State of Ohio"
+    # places stay what they are in the file
+    assert document.text.index("Ohio") == text.index("Ohio")
+    pdf = read(pdf_file([["Law\\240of\\240Ohio"]]))
+    assert pdf.text == "Law of Ohio"
+
+
 def test_lines_without_a_gap_are_one_paragraph():
     text = "  Term.\nOne year. \n \t\n\nLaw.\n"
     assert [text[start:end] for start, end in line_blocks(text)] == [

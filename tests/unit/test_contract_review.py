@@ -234,6 +234,16 @@ def test_a_contract_that_kills_the_process_is_given_up(tmp_path):
     assert "could not be checked" in store.contracts(CLAUSE_LIST)[0].error
 
 
+def test_a_file_becomes_a_new_contract_when_the_reader_changed(tmp_path, monkeypatch):
+    store, document = ContractStore(tmp_path), read_contract(CONTRACT, 100_000, 10)
+    first = store.add_contract("a", CONTRACT, "1", document)
+    assert store.add_contract("a", CONTRACT, "1", document) == first
+    # the places of its answers and decisions belong to the old text
+    monkeypatch.setattr("meridian.contracts.store.READER_VERSION", 99)
+    assert store.add_contract("a", CONTRACT, "1", document) != first
+    assert len(store.contracts(CLAUSE_LIST)) == 2
+
+
 KILLED_SCRIPT = """
 import sys, time
 from meridian.contracts.reading import read_clauses
