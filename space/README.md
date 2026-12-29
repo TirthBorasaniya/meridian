@@ -8,6 +8,8 @@ pinned: false
 license: mit
 ---
 
+<!-- Parked, see DECISIONS.md D-013. This Space is not deployed. -->
+
 # Meridian
 
 A research assistant over a maintained corpus of arXiv papers on LLM reasoning and evaluation.

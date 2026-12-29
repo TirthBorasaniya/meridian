@@ -174,7 +174,11 @@ class AnswerCache:
 
 
 class SemanticAnswerCache:
-    """RedisVL `SemanticCache` over query embeddings, filtered on index version; off by default."""
+    """
+    RedisVL `SemanticCache` over query embeddings, filtered on index version; off by default.
+
+    Parked, see DECISIONS.md D-013.
+    """
 
     def __init__(
         self,

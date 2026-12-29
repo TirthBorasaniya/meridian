@@ -13,7 +13,7 @@ COMPOSE := docker compose
 
 .PHONY: setup lint format typecheck test test-integration test-e2e record-e2e up down logs demo \
 	backfill index ingest rebuild rollback scheduler retrieval-set review-set prepare-review references \
-	eval eval-retrieval eval-answers eval-serving eval-ingest eval-embedder eval-demo \
+	paper-search eval-retrieval eval-answers eval-serving eval-ingest eval-embedder eval-demo \
 	embedder-pairs embedder-negatives embedder-train embedder-push train-embedder \
 	release restore deploy-space benchmark loadtest results results-check clean
 
@@ -61,11 +61,6 @@ down:
 logs:
 	$(COMPOSE) logs -f --tail=200
 
-# restores the latest accepted index snapshot into the running Qdrant and prints the UI URL
-demo:
-	$(RUN) meridian release restore
-	@echo "Meridian UI: http://127.0.0.1:8000/"
-
 # ============= Corpus and index =============
 
 backfill:
@@ -73,18 +68,6 @@ backfill:
 
 index:
 	$(RUN) meridian index build --switch-alias
-
-ingest:
-	$(RUN) meridian ingest --since last_success
-
-rebuild:
-	$(RUN) meridian rebuild
-
-rollback:
-	$(RUN) meridian rollback
-
-scheduler:
-	$(RUN) meridian scheduler
 
 # ============= Evaluation datasets =============
 
@@ -102,13 +85,39 @@ references:
 
 # ============= Experiments =============
 
-eval: eval-retrieval eval-answers eval-serving eval-ingest
+# keyword, vector, combined, and reranked search on human questions; downloads QASPER once
+paper-search:
+	$(RUN) meridian eval papers --split dev
 
 eval-retrieval:
 	$(RUN) meridian eval retrieval --config configs/eval/e1.yaml
 
 eval-answers:
 	$(RUN) meridian eval answers --config configs/eval/e2.yaml
+
+benchmark: eval-retrieval
+
+loadtest:
+	$(RUN) python scripts/loadtest.py --config configs/eval/loadtest.yaml
+
+# ============= Parked, see DECISIONS.md D-013 =============
+
+# restores the latest accepted index snapshot into the running Qdrant and prints the UI URL
+demo:
+	$(RUN) meridian release restore
+	@echo "Meridian UI: http://127.0.0.1:8000/"
+
+ingest:
+	$(RUN) meridian ingest --since last_success
+
+rebuild:
+	$(RUN) meridian rebuild
+
+rollback:
+	$(RUN) meridian rollback
+
+scheduler:
+	$(RUN) meridian scheduler
 
 eval-serving:
 	$(RUN) meridian eval serving --config configs/eval/e3.yaml
@@ -121,13 +130,6 @@ eval-embedder:
 
 eval-demo:
 	$(RUN) meridian eval demo --config configs/eval/e6.yaml
-
-benchmark: eval-retrieval
-
-loadtest:
-	$(RUN) python scripts/loadtest.py --config configs/eval/loadtest.yaml
-
-# ============= Embedding adaptation =============
 
 embedder-pairs:
 	$(RUN) meridian embedder pairs --config configs/embedder.yaml
@@ -142,8 +144,6 @@ embedder-push:
 	$(RUN) meridian embedder push --config configs/embedder.yaml
 
 train-embedder: embedder-pairs embedder-negatives embedder-train
-
-# ============= Releases =============
 
 release:
 	$(RUN) meridian release publish

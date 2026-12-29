@@ -1,6 +1,8 @@
 """E6: the public demo. Cold start (restart the Space, then time until `/readyz` answers 200),
 p50 and p95 end-to-end latency of 20 scripted questions through `/v1/ask`, and rate-limit
 behavior under a burst against `/v1/search`. Writes `results/e6_demo.json`.
+
+Parked, see DECISIONS.md D-013.
 """
 
 import json

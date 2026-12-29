@@ -1,6 +1,7 @@
-# Index configuration of a rebuild with the domain-adapted embedder (P7); identical to
+# Index configuration of a rebuild with the domain-adapted embedder; identical to
 # configs/index.yaml except the dense model.
 # Any change to parser, chunker, dense, or sparse requires a rebuild into meridian_v{N+1}.
+# Parked, see DECISIONS.md D-013.
 version: 1
 
 collection_prefix: "meridian_v"
@@ -34,6 +35,7 @@ sparse:
 
 reranker:
   model: "BAAI/bge-reranker-base"
+  revision: "2cfc18c9415c912f9d8155881c133215df768a70"  # pragma: allowlist secret
   batch_size: 16
 
 retrieval:

@@ -1,5 +1,8 @@
 # Architecture
 
+Search is measured (README). The answer agent and the API have unit tests only. Daily ingestion,
+rebuild gates, releases, and the semantic cache are parked (DECISIONS.md D-013).
+
 ## Data flow
 1. **Ingestion** writes paper versions to `data/manifest.sqlite`, PDFs to `data/pdfs/`, and
    cleaned Markdown with section offsets to `data/parsed/`.
@@ -8,7 +11,7 @@
    vector, and a payload with metadata and the character span.
 3. **Serving** reads only through the alias `meridian_live`.
 4. **Releases** snapshot the live collection with the manifest and the gate baseline to a
-   private dataset repo. CI and the demo restore from it.
+   private dataset repo, for CI and a demo to restore.
 
 ## Versioning
 | Change | Mechanism |

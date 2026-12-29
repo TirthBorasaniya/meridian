@@ -1,5 +1,6 @@
 # Hugging Face Docker Space: the API and UI plus a Qdrant server binary in one container.
 # The build context is the Space repo root populated by scripts/deploy_space.py.
+# Parked, see DECISIONS.md D-013.
 FROM qdrant/qdrant:v1.19.2 AS qdrant
 
 FROM python:3.11.9-slim-bookworm

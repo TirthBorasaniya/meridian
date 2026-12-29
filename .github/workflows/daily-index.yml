@@ -1,5 +1,7 @@
 name: Daily index release
 
+# Parked, see DECISIONS.md D-013: it runs only when started by hand.
+#
 # Restores the latest accepted snapshot, ingests papers submitted since then, runs the R-fast
 # gate, and publishes a new snapshot only when the gate passes; a failed gate opens an issue.
 # Every run appends its record to results/ingest_runs.jsonl and commits it. The release job
@@ -7,8 +9,6 @@ name: Daily index release
 # already holds a first snapshot pointer (latest.json); otherwise the run ends after the check.
 
 on:
-  schedule:
-    - cron: "30 6 * * *"
   workflow_dispatch:
 
 permissions:

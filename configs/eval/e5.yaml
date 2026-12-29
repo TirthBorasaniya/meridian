@@ -1,4 +1,5 @@
 # E5: base versus domain-adapted embedder on R-full, dense only and the full pipeline.
+# Parked, see DECISIONS.md D-013.
 version: 1
 
 retrieval_set_path: "eval/retrieval_set.jsonl"

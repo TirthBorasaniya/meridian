@@ -1,5 +1,6 @@
-# Local stack: Qdrant, Redis Stack (search module for the semantic cache), the API, and the
-# daily ingestion scheduler. All ports bind to loopback only.
+# Local stack: Qdrant, Redis Stack (search module for the semantic cache), and the API. The daily
+# ingestion scheduler is parked (DECISIONS.md D-013) and starts only with `--profile parked`.
+# All ports bind to loopback only.
 
 services:
   qdrant:
@@ -60,6 +61,7 @@ services:
       start_period: 120s
 
   scheduler:
+    profiles: ["parked"]
     build: .
     command: ["meridian", "scheduler"]
     env_file:

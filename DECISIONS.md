@@ -245,3 +245,21 @@ model that judges relevance (rejected: its mistakes would be part of the score).
 Consequences: the result describes search within one paper. Answers in figures and tables are not
 covered. The papers are from natural language processing, and the search models may have seen them
 in training.
+
+## D-013: Parts without a measured result are parked
+Status: accepted (2026-12-29)
+Context: the README described six experiments, and none had run on real data. E3 to E6 each need
+something that does not exist: Redis Stack and an API key, a labeled set of the corpus for the
+gate, 10,000 training pairs, and a paid Space. The daily gate also has two known faults. An error
+during the gate leaves the new papers live without a check, and the baseline follows every accepted
+loss, so small losses add up.
+Decision: four parts are parked: serving measurements with the semantic cache, daily ingestion with
+its gates, rebuilds, and releases, embedder training, and the hosted demo. Their code, configs, and
+tests stay, and CI still runs the tests. Each file says that it is parked, the commands are labeled
+`[parked]` and print a note, the workflow starts only by hand, and the scheduler container starts
+only with `--profile parked`.
+Alternatives: deleting them (rejected: the code is tested and can be taken up again); finishing them
+first (rejected: search can be measured without them).
+Consequences: the README describes what has a result or a test. A parked part returns with a
+results file. Before daily ingestion returns, its gate has to stop the batch on any error and
+compare with a fixed baseline.

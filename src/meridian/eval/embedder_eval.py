@@ -2,6 +2,8 @@
 paper-level exclusion list), for dense-only retrieval and for the full hybrid plus rerank
 pipeline, with training time and hardware and the rebuild gate's decision. Writes
 `results/e5_embedder.json`.
+
+Parked, see DECISIONS.md D-013.
 """
 
 import json

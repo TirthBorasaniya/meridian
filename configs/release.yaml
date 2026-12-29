@@ -1,4 +1,5 @@
 # Versioned index snapshots on the private Hugging Face dataset repo.
+# Parked, see DECISIONS.md D-013.
 version: 1
 
 snapshot_prefix: "snapshots"

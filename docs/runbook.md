@@ -1,8 +1,12 @@
 # Ingestion runbook
 
+Daily ingestion, the gates, rebuilds, and releases are parked (DECISIONS.md D-013). They have unit
+tests and have not run on the full corpus. This page describes how they are meant to work.
+
 ## Daily run
-The `scheduler` service (local stack) or `.github/workflows/daily-index.yml` (CI) runs
-`meridian ingest --since last_success` once a day.
+The `scheduler` service (`docker compose --profile parked up`) runs
+`meridian ingest --since last_success` once a day. `.github/workflows/daily-index.yml` does the
+same in CI when it is started by hand.
 
 1. **Candidates.** Newer versions of corpus papers come first, then new submissions since the
    last accepted watermark minus three days, oldest first, up to `max_papers_per_run`.

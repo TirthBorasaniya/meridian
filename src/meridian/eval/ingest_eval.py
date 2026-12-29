@@ -1,6 +1,8 @@
 """E4: seven days of simulated daily batches replayed from historical dates into a clone of the
 live collection, with the real gate, plus the record of every scheduled CI run from
 `results/ingest_runs.jsonl`. Writes `results/e4_ingest.json`.
+
+Parked, see DECISIONS.md D-013.
 """
 
 import json

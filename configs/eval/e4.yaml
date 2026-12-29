@@ -1,5 +1,6 @@
 # E4: seven simulated daily batches replayed from historical dates, plus every recorded
 # scheduled CI run.
+# Parked, see DECISIONS.md D-013.
 version: 1
 
 start_date: "2024-11-04"

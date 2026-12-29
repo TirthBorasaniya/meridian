@@ -268,6 +268,27 @@ COMMAND_LIST: list[CommandSpec] = [
 ]
 
 
+# parts that stay in the repository without a result at full size, see DECISIONS.md D-013
+PARKED_PATH_LIST: list[tuple[str, ...]] = [
+    ("ingest",),
+    ("rebuild",),
+    ("rollback",),
+    ("scheduler",),
+    ("eval", "serving"),
+    ("eval", "ingest"),
+    ("eval", "embedder"),
+    ("eval", "demo"),
+    ("embedder",),
+    ("release",),
+]
+PARKED_NOTE = "this part is parked and has no result at full size, see DECISIONS.md D-013"
+
+
+def is_parked(command_path: tuple[str, ...]) -> bool:
+    """Return whether a command belongs to a parked part."""
+    return any(command_path[: len(path)] == path for path in PARKED_PATH_LIST)
+
+
 # ============= Parser construction =============
 
 
@@ -276,7 +297,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="meridian", description="Meridian command line")
     subparsers = parser.add_subparsers(dest="command", required=True)
     group_dict: dict[str, argparse._SubParsersAction] = {}
-    for command_path, handler, help_text, add_arguments in COMMAND_LIST:
+    for command_path, handler, description, add_arguments in COMMAND_LIST:
+        o_parked = is_parked(command_path)
+        help_text = f"[parked] {description}" if o_parked else description
         if len(command_path) == 1:
             command_parser = subparsers.add_parser(command_path[0], help=help_text)
         else:
@@ -287,7 +310,7 @@ def build_parser() -> argparse.ArgumentParser:
                     dest="subcommand", required=True
                 )
             command_parser = group_dict[group_name].add_parser(leaf_name, help=help_text)
-        command_parser.set_defaults(handler=handler)
+        command_parser.set_defaults(handler=handler, o_parked=o_parked)
         add_arguments(command_parser)
     return parser
 
@@ -304,6 +327,8 @@ def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     configure_logging(settings.service_name, settings.log_level)
     args = build_parser().parse_args(argv)
+    if args.o_parked:
+        print(f"note: {PARKED_NOTE}", file=sys.stderr)
     exit_code = resolve_handler(args.handler)(args)
     return int(exit_code or 0)
 

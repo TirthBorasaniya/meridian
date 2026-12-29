@@ -1,5 +1,6 @@
 # E3: end-to-end latency, tokens and cost per answer, LLM calls with and without score-band
 # grading, cache hit rates, and the semantic cache's wrong-hit rate.
+# Parked, see DECISIONS.md D-013.
 version: 1
 
 answer_set_path: "eval/answer_set.jsonl"

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Fine-tune the domain-adapted embedder on one GPU. Pairs and negatives are built beforehand
 # (`make embedder-pairs embedder-negatives`) and data/embedder/ is copied to the cluster checkout.
+# Parked, see DECISIONS.md D-013.
 #SBATCH --job-name=meridian-embedder
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:1

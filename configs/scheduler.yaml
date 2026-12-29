@@ -1,4 +1,5 @@
 # Daily ingestion schedule for the scheduler container (APScheduler).
+# Parked, see DECISIONS.md D-013.
 version: 1
 
 timezone: "UTC"

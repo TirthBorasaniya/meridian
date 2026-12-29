@@ -2,6 +2,8 @@
 
 APScheduler fires `meridian ingest --since last_success` once a day at the configured time; at
 most one run is active, and a missed run is coalesced rather than stacked.
+
+Parked, see DECISIONS.md D-013.
 """
 
 import logging

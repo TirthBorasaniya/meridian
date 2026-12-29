@@ -9,6 +9,8 @@
 5. Query-embedding cache hit rate.
 
 Writes `results/e3_serving.json`.
+
+Parked, see DECISIONS.md D-013.
 """
 
 import logging

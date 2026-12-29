@@ -1,4 +1,5 @@
 # E6: public demo cold start, latency for 20 scripted questions, and rate limiting.
+# Parked, see DECISIONS.md D-013.
 version: 1
 
 # defaults to MERIDIAN_DEMO_URL when empty
