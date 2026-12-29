@@ -145,7 +145,7 @@ def test_real_tokenizer_chunks_fit_the_model():
     from meridian.ingest.chunk import load_tokenizer, token_offsets
 
     index_config = get_index_config()
-    tokenizer, max_tokens = load_tokenizer(index_config.dense.model)
+    tokenizer, max_tokens = load_tokenizer(index_config.dense.model, index_config.dense.revision)
     paper = _paper([1500, 300])
     chunk_list = chunk_paper(paper, _meta(), tokenizer, max_tokens, index_config.chunker)
     assert chunk_list

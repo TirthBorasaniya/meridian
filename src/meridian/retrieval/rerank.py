@@ -20,7 +20,9 @@ class Reranker:
 
         self.model_name = reranker_config.model
         self.batch_size = reranker_config.batch_size
-        self._model = CrossEncoder(reranker_config.model, device=device)
+        self._model = CrossEncoder(
+            reranker_config.model, revision=reranker_config.revision, device=device
+        )
 
     def score(self, query: str, text_list: list[str]) -> list[float]:
         """

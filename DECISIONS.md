@@ -197,3 +197,17 @@ Consequences: judge calls are the most expensive per token of the three models, 
 runs on every cited sentence in evaluation, so E2 and E3 costs will be dominated by it. If the
 judge is withdrawn, `configs/models.yaml` needs another non-generator model and its price.
 Judgments cached under another model are not reused, because the cache key includes the model.
+
+## D-011: A result names committed code and fixed model versions
+Status: accepted (2026-12-29)
+Context: results files recorded the current commit even when files had been changed since, so a
+number could be credited to code that did not produce it. Model names without a revision follow
+the default branch of the Hub, so the same config could load other weights later.
+Decision: the recorded commit ends in `-dirty` when a tracked file was changed or a file under
+`src`, `scripts`, `configs`, or `eval` was never committed. `meridian eval papers` does not start
+in that state, and a test refuses such a file in `results/`. `configs/index.yaml` names the Hub
+commit of the embedding model and the reranker, and the results repeat it.
+Alternatives: a warning only (rejected: it is not in the results file); a copy of the weights in
+the repository (rejected: 1.2 GB).
+Consequences: code is committed before a run. New weights are a config change, and the build
+fingerprint includes the revision.

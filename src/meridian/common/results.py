@@ -20,6 +20,9 @@ logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
 RESULTS_DIR = Path("results")
+DIRTY_SUFFIX = "-dirty"
+# files here decide a result, so one that is not committed marks the result
+CODE_DIR_LIST = ("src", "scripts", "configs", "eval")
 DEFAULT_PACKAGE_LIST = (
     "qdrant-client",
     "fastembed",
@@ -36,20 +39,37 @@ DEFAULT_PACKAGE_LIST = (
 # ============= Environment capture =============
 
 
+def _git(*args: str) -> str:
+    """Return the output of a read-only git command."""
+    completed = subprocess.run(
+        ["git", "--no-optional-locks", *args],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=10,
+    )
+    return completed.stdout.strip()
+
+
 def git_sha() -> str:
-    """Return the short git SHA of HEAD, or 'unknown' outside a repository."""
+    """
+    Return the short git SHA of the code that is running, or 'unknown' outside a repository.
+
+    The SHA ends in `-dirty` when a tracked file was changed since the commit, or when a file
+    under one of `CODE_DIR_LIST` was never committed, because the commit then does not hold the
+    code behind the result.
+    """
     try:
-        completed = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=10,
+        sha = _git("rev-parse", "--short", "HEAD")
+        changed = _git("status", "--porcelain", "--untracked-files=no")
+        root = _git("rev-parse", "--show-toplevel")
+        untracked = _git(
+            "-C", root, "ls-files", "--others", "--exclude-standard", "--", *CODE_DIR_LIST
         )
     except (OSError, subprocess.SubprocessError) as exc:
         logger.warning("git sha unavailable", extra={"error": str(exc)})
         return "unknown"
-    return completed.stdout.strip()
+    return f"{sha}{DIRTY_SUFFIX}" if changed or untracked else sha
 
 
 def hardware_description() -> str:

@@ -48,7 +48,9 @@ class DenseEncoder:
         self.query_prefix = dense_config.query_prefix
         self.document_prefix = dense_config.document_prefix
         self.batch_size = dense_config.batch_size
-        self._model = SentenceTransformer(dense_config.model, device=device)
+        self._model = SentenceTransformer(
+            dense_config.model, revision=dense_config.revision, device=device
+        )
         self.cache: VectorCache | None = None
 
     @property

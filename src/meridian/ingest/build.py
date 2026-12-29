@@ -57,7 +57,8 @@ class PaperIndexer:
         self.dense_encoder = dense_encoder or get_dense_encoder(index_config.dense)
         self.sparse_encoder = sparse_encoder or get_sparse_encoder(index_config.sparse)
         if tokenizer is None or max_tokens is None:
-            tokenizer, max_tokens = load_tokenizer(index_config.dense.model)
+            dense = index_config.dense
+            tokenizer, max_tokens = load_tokenizer(dense.model, dense.revision)
         self.tokenizer, self.max_tokens = tokenizer, max_tokens
 
     def payloads_for(self, meta: PaperMeta, paper: ParsedPaper, ingest_batch_id: str) -> list[dict]:

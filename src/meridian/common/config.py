@@ -199,6 +199,8 @@ class DenseConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     model: str
+    # Hub commit of the weights; None follows the default branch
+    revision: str | None = None
     query_prefix: str = ""
     document_prefix: str = ""
     batch_size: int = Field(gt=0)
@@ -218,6 +220,7 @@ class RerankerConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     model: str
+    revision: str | None = None
     batch_size: int = Field(gt=0)
 
 
@@ -261,6 +264,7 @@ class IndexConfig(VersionedConfig):
             "parser": self.parser.model_dump(),
             "chunker": self.chunker.model_dump(),
             "dense_model": self.dense.model,
+            "dense_revision": self.dense.revision,
             "dense_document_prefix": self.dense.document_prefix,
             "sparse_model": self.sparse.model,
         }

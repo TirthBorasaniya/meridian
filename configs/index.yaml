@@ -23,6 +23,7 @@ chunker:
 
 dense:
   model: "BAAI/bge-small-en-v1.5"
+  revision: "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"  # pragma: allowlist secret
   query_prefix: "Represent this sentence for searching relevant passages: "
   document_prefix: ""
   batch_size: 32
@@ -32,6 +33,7 @@ sparse:
 
 reranker:
   model: "BAAI/bge-reranker-base"
+  revision: "2cfc18c9415c912f9d8155881c133215df768a70"  # pragma: allowlist secret
   batch_size: 16
 
 retrieval:

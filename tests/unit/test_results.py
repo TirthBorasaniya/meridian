@@ -1,11 +1,19 @@
 """Unit tests for the results artifact schema and latency summaries."""
 
 import json
+import re
 from datetime import UTC, datetime
 
 import pytest
 
-from meridian.common.results import build_result, latency_summary, percentile, write_result
+from meridian.common import results
+from meridian.common.results import (
+    build_result,
+    git_sha,
+    latency_summary,
+    percentile,
+    write_result,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -42,6 +50,29 @@ def test_write_result_writes_json(tmp_path, repo_root):
     )
     loaded_dict = json.loads(output_path.read_text())
     assert loaded_dict["metrics"] == {"a": 2}
+
+
+@pytest.mark.parametrize(
+    ("changed", "untracked", "expected"),
+    [
+        ("", "", "abc1234"),
+        (" M src/meridian/cli.py", "", "abc1234-dirty"),
+        ("", "src/meridian/new.py", "abc1234-dirty"),
+    ],
+)
+def test_code_that_is_not_committed_marks_the_sha(monkeypatch, changed, untracked, expected):
+    reply_dict = {"--short": "abc1234", "status": changed, "--show-toplevel": "/repo"}
+
+    def fake_git(*args: str) -> str:
+        return next((reply for key, reply in reply_dict.items() if key in args), untracked)
+
+    monkeypatch.setattr(results, "_git", fake_git)
+    assert git_sha() == expected
+
+
+def test_committed_results_name_committed_code(repo_root):
+    for path in (repo_root / "results").glob("*.json"):
+        assert re.fullmatch(r"[0-9a-f]{7,40}", json.loads(path.read_text())["git_sha"]), path
 
 
 def test_percentile_interpolates():

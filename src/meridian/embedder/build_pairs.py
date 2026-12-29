@@ -76,7 +76,7 @@ def extra_pool(
 
     corpus_config = get_corpus_config()
     index_config = get_index_config()
-    tokenizer, max_tokens = load_tokenizer(index_config.dense.model)
+    tokenizer, max_tokens = load_tokenizer(index_config.dense.model, index_config.dense.revision)
     client = ArxivClient(corpus_config)
     pool_dir = Path(config.paths.pool_dir)
     chunk_list: list[PoolChunk] = []

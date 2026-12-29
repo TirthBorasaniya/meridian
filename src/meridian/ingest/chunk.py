@@ -82,7 +82,7 @@ def make_chunk_id(arxiv_id: str, version: int, section_index: int, chunk_index: 
 # ============= Tokenizer =============
 
 
-def load_tokenizer(model_name: str) -> tuple[TokenizerLike, int]:
+def load_tokenizer(model_name: str, revision: str | None = None) -> tuple[TokenizerLike, int]:
     """
     Load the embedding model's fast tokenizer and its usable token budget.
 
@@ -90,6 +90,8 @@ def load_tokenizer(model_name: str) -> tuple[TokenizerLike, int]:
     ----------
     model_name : str
         Hugging Face model id or local path of the dense embedding model.
+    revision : str or None
+        Hub commit of the tokenizer files; None follows the default branch.
 
     Returns
     -------
@@ -99,7 +101,7 @@ def load_tokenizer(model_name: str) -> tuple[TokenizerLike, int]:
     """
     from transformers import AutoTokenizer
 
-    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    tokenizer = AutoTokenizer.from_pretrained(model_name, revision=revision)
     if not tokenizer.is_fast:
         raise ValueError(f"{model_name} has no fast tokenizer; offsets are required")
     max_tokens = int(tokenizer.model_max_length) - int(tokenizer.num_special_tokens_to_add())
