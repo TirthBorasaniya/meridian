@@ -301,3 +301,7 @@ Consequences: each search costs the agent up to six short grading calls, where t
 decided some passages without one. The API still loads the reranker, because its search offers the
 mode. The finding holds for this reranker, within one paper, on papers about natural language
 processing.
+The thresholds were never measured. In a check on 200 of the questions, more than half of the marked
+passages among the first six scored below the lower threshold, so the agent would drop them. They
+need new values before the agent uses `hybrid_rerank` again. The same check showed where the reranker
+goes wrong: it put the opening of the paper first about three times as often as the combined search.

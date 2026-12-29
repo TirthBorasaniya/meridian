@@ -7,7 +7,8 @@ retrieval_mode: "hybrid"
 grading:
   # only with hybrid_rerank: reranker sigmoid scores at or above accept_score are kept, below
   # reject_score dropped, and the band in between goes to the LLM grader. The other modes have no
-  # such score, so the LLM grades every chunk
+  # such score, so the LLM grades every chunk. The two values are not measured, and reject_score
+  # drops many relevant chunks (D-015)
   o_score_band: true
   accept_score: 0.7
   reject_score: 0.2
