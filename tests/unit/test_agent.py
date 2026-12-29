@@ -2,6 +2,7 @@
 verification, rendering, and the per-turn state reset that fixes the sticky web-fallback bug."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -50,6 +51,20 @@ def test_without_score_band_every_chunk_is_llm_graded():
     result = agent.ask("q", "s1")
     assert result.grade_stats["llm_graded"] == 3
     assert script.count_dict["grade"] == 3
+
+
+def test_chunks_without_a_reranker_score_are_llm_graded_not_dropped():
+    script = Script()
+    # a fused score is at most 2 / 60, far below the reranker's reject_score
+    chunk_list = [replace(make_chunk(n, 0.03), rerank_score=None) for n in (1, 2, 3)]
+    result = make_agent(script, FakeRetriever([chunk_list])).ask("q", "s1")
+    assert result.status == "answered"
+    assert result.grade_stats == {
+        "accepted_by_score": 0,
+        "rejected_by_score": 0,
+        "llm_graded": 3,
+        "llm_kept": 3,
+    }
 
 
 def test_retries_rewrite_then_decline_without_web():

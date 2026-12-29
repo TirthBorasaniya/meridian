@@ -2,10 +2,12 @@
 # decide.o_web_fallback.
 version: 1
 
-retrieval_mode: "hybrid_rerank"
+# reranking finds fewer of the marked passages than the combined search alone (D-015)
+retrieval_mode: "hybrid"
 grading:
-  # reranker sigmoid scores at or above accept_score are kept, below reject_score dropped;
-  # only the band in between goes to the LLM grader
+  # only with hybrid_rerank: reranker sigmoid scores at or above accept_score are kept, below
+  # reject_score dropped, and the band in between goes to the LLM grader. The other modes have no
+  # such score, so the LLM grades every chunk
   o_score_band: true
   accept_score: 0.7
   reject_score: 0.2

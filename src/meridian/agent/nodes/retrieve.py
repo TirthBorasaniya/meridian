@@ -1,5 +1,5 @@
-"""`rewrite` builds a standalone query, `retrieve` runs hybrid search plus rerank, `grade` keeps
-chunks by reranker score bands and sends only the uncertain band to the LLM grader, and
+"""`rewrite` builds a standalone query, `retrieve` runs the configured search, `grade` asks the LLM
+grader about each chunk, or only about the uncertain band when there are reranker scores, and
 `decide` chooses between generating, retrying, web fallback, and declining."""
 
 import logging
@@ -87,7 +87,8 @@ def make_retrieve(deps: AgentDeps):
         retrieved_list = [
             {
                 "chunk_id": chunk.chunk_id,
-                "score": chunk.rerank_score if chunk.rerank_score is not None else chunk.score,
+                "score": chunk.score,
+                "rerank_score": chunk.rerank_score,
                 "payload": {key: chunk.payload.get(key) for key in PAYLOAD_KEY_LIST},
             }
             for chunk in result.chunk_list
@@ -117,7 +118,7 @@ def llm_grade(deps: AgentDeps, question: str, text: str) -> bool:
 
 
 def make_grade(deps: AgentDeps):
-    """Return the score-band grading node."""
+    """Return the grading node."""
 
     def grade(state: AgentState) -> dict:
         started = time.perf_counter()
@@ -125,12 +126,13 @@ def make_grade(deps: AgentDeps):
         stats = {"accepted_by_score": 0, "rejected_by_score": 0, "llm_graded": 0, "llm_kept": 0}
         graded_list: list[dict] = []
         for chunk in state.get("retrieved", []):
-            score = float(chunk["score"])
-            if config.o_score_band and score >= config.accept_score:
+            # the thresholds fit reranker scores only; every other score has another scale
+            score = chunk["rerank_score"] if config.o_score_band else None
+            if score is not None and score >= config.accept_score:
                 stats["accepted_by_score"] += 1
                 graded_list.append(chunk)
                 continue
-            if config.o_score_band and score < config.reject_score:
+            if score is not None and score < config.reject_score:
                 stats["rejected_by_score"] += 1
                 continue
             stats["llm_graded"] += 1

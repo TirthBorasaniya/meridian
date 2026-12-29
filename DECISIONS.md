@@ -277,3 +277,27 @@ checks without a judge: every quote has to be in the passage word for word, and 
 the passages that people marked.
 Alternatives: the scores with a caveat (rejected: they describe code that is gone).
 Consequences: there is no number for the quality of answers until the new test exists.
+
+## D-015: The combined search is the default, and reranking is off
+Status: accepted (2026-12-29), replaces the reranking step of D-001
+Context: the first run of D-012 (`results/paper_search_dev.json`) compared the methods on 888
+development questions. Reranking lowered recall@5 from 0.739 to 0.699. The difference is -0.041 with
+an interval from -0.071 to -0.011, and the median time per question rose from 0.1 to 1.5 seconds.
+The expectation in D-012 was a gain of 3 to 8 points, so the reranker was checked for a fault first.
+Its published weights and tokenizer load unchanged, a second implementation of the scoring returns
+the same scores, and its length limit never hides more than half of a marked paragraph. Of the other
+two expectations, one held: vector search was 4.4 points above keyword search, within the expected
+5. The combined method was 6.7 points above keyword search, more than the expected 2 to 5.
+Decision: by the rule of D-012, the combined search is the default of the agent, the API, and the
+retriever. Reranking stays available as the mode `hybrid_rerank`. The thresholds with which the
+agent keeps or drops a passage fit reranker scores, so they apply only in that mode. In every other
+mode the language model grades each passage. The highest possible fused score is 0.033 and the lower
+threshold is 0.2, so the agent would otherwise drop every passage.
+Alternatives: vector search alone (faster, and its recall@5 is only 2.3 points lower with an interval
+that touches zero; rejected because the combined search is ahead on recall@10 and nDCG@10 with
+intervals above zero); another reranker, or a mix of reranker and fused scores (not tested: each
+needs its own comparison, written down before it runs).
+Consequences: each search costs the agent up to six short grading calls, where the thresholds had
+decided some passages without one. The API still loads the reranker, because its search offers the
+mode. The finding holds for this reranker, within one paper, on papers about natural language
+processing.

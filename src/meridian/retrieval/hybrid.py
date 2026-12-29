@@ -1,5 +1,5 @@
-"""Hybrid retrieval through Qdrant's Query API: dense and sparse prefetches fused with RRF, then
-cross-encoder reranking of the fused top candidates.
+"""Hybrid retrieval through Qdrant's Query API: dense and sparse prefetches fused with RRF, and
+optional cross-encoder reranking of the fused top candidates.
 
 Modes `dense`, `sparse`, `hybrid`, and `hybrid_rerank` share one code path so that E1 compares
 configurations on identical inputs, and every search reports latency per stage.
@@ -156,7 +156,7 @@ class HybridRetriever:
     def search(
         self,
         query: str,
-        mode: str = MODE_HYBRID_RERANK,
+        mode: str = MODE_HYBRID,
         k: int | None = None,
         paper_filter: list[str] | None = None,
         prefetch_limit: int | None = None,

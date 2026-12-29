@@ -34,6 +34,10 @@ QASPER v0.3, dev questions: 888 questions about 276 papers, with 21 passages in 
 Run `2026-12-29T18-27-36Z_paper_search_dev`, commit `6b21fc2`, config `configs/eval/paper_search.yaml` (sha256 `a880ea494633`), Darwin arm64, arm.
 <!-- results:paper_search_dev:end -->
 
+Combining keyword and vector search finds the most marked passages. Its lead over vector search
+alone is small, with an interval that touches zero. Reranking the combined list finds fewer and
+takes far longer, so it is off by default ([D-015](DECISIONS.md)).
+
 These are the development questions, on which choices are made. The test questions have not been
 opened. They give the final number once.
 
@@ -92,7 +96,8 @@ flowchart LR
   CH --> IX[(Qdrant: BM25 terms<br/>and vectors)]
   Q[question] --> K[keyword search] & V[vector search]
   IX --> K & V
-  K & V --> F[combine by rank] --> R[rerank] --> T[top passages]
+  K & V --> F[combine by rank] --> T[top passages]
+  F -.->|optional| R[rerank] -.-> T
   T --> A[agent: answer with citations]
 ```
 
@@ -101,7 +106,7 @@ flowchart LR
 | Parse | `pymupdf4llm` with `pypdf` as fallback, references cut | `src/meridian/ingest/parse.py` |
 | Passages | Windows of 400 tokens within a section, 60 shared | `src/meridian/ingest/chunk.py` |
 | Index | One collection with BM25 and `bge-small-en-v1.5` vectors | `src/meridian/ingest/index.py` |
-| Search | Two searches of 50 combined by reciprocal rank (k = 60), then `bge-reranker-base` on 30 | `src/meridian/retrieval/hybrid.py` |
+| Search | Two searches of 50 combined by reciprocal rank (k = 60). `bge-reranker-base` on the first 30 is optional | `src/meridian/retrieval/hybrid.py` |
 | Comparison | QASPER, span relevance, intervals | `src/meridian/eval/paper_search.py`, `qasper.py` |
 | Agent | Route, rewrite, retrieve, grade, generate, verify | `src/meridian/agent/` |
 | API and page | Server-sent events, caches, rate limits | `src/meridian/serving/` |
@@ -146,6 +151,7 @@ sentences that the same judge rejects ([D-014](DECISIONS.md)).
 - D-012: Search is measured on questions and evidence from people.
 - D-013: Parts without a result are parked.
 - D-014: The answer scores of August 2026 are withdrawn.
+- D-015: The combined search is the default, and reranking is off.
 
 ## Repository layout
 

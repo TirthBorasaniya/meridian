@@ -58,13 +58,18 @@ def make_runtime(config: E3Config, o_score_band: bool, redis_client=None):
     from meridian.common.metrics import record_llm_usage
     from meridian.ingest.index import get_qdrant_client
     from meridian.retrieval.factory import build_retriever
+    from meridian.retrieval.hybrid import MODE_HYBRID_RERANK
     from meridian.serving.runtime import Runtime
 
     serving_config = get_serving_config(config.profile)
     index_config = get_index_config()
     agent_config = get_agent_config()
     agent_config = agent_config.model_copy(
-        update={"grading": agent_config.grading.model_copy(update={"o_score_band": o_score_band})}
+        update={
+            # the score band exists only with reranker scores
+            "retrieval_mode": MODE_HYBRID_RERANK,
+            "grading": agent_config.grading.model_copy(update={"o_score_band": o_score_band}),
+        }
     )
     client = get_qdrant_client()
     retriever = build_retriever(index_config, client)

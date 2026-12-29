@@ -41,7 +41,7 @@ class SearchRequest(BaseModel):
 
     query: str = Field(min_length=1)
     k: int = Field(default=6, ge=1, le=30)
-    mode: Literal["dense", "sparse", "hybrid", "hybrid_rerank"] = "hybrid_rerank"
+    mode: Literal["dense", "sparse", "hybrid", "hybrid_rerank"] = "hybrid"
     paper_filter: list[str] | None = Field(default=None, max_length=MAX_FILTER_PAPERS)
 
 
