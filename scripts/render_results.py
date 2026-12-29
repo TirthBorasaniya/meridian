@@ -25,6 +25,8 @@ BLOCK_PATTERN = re.compile(
 )
 MISSING = "not yet measured"
 EXPERIMENT_FILE_DICT = {
+    "paper_search_dev": "paper_search_dev.json",
+    "paper_search_test": "paper_search_test.json",
     "e1": "e1_retrieval.json",
     "e2": "e2_answers.json",
     "e3": "e3_serving.json",
@@ -136,6 +138,63 @@ def render_headline(results: dict) -> str:
     line_list = ["| Measure | Value | Source |", "|---|---|---|"]
     line_list += [f"| {label} | {value} | {source} |" for label, value, source in row_list]
     return "\n".join(line_list) + "\n"
+
+
+SEARCH_LABEL_DICT = {
+    "hybrid_rerank": "Combined, then reranked",
+    "hybrid": "Combined",
+    "dense": "Vector",
+    "sparse": "Keyword (BM25)",
+    "first_passages": "First passages of the paper",
+    "random_order": "Random order",
+    "best_order": "Best possible order",
+}
+
+
+def with_interval(measure: dict, o_signed: bool = False) -> str:
+    """Format a value with its interval."""
+    sign = "+" if o_signed else ""
+    return (
+        f"{measure['value']:{sign}.3f} ({measure['low']:{sign}.3f} to {measure['high']:{sign}.3f})"
+    )
+
+
+def render_paper_search(result: dict) -> str:
+    """Return the comparison of the search methods on questions people asked about papers."""
+    metrics = result["metrics"]
+    dataset = metrics["dataset"]
+    line_list = [
+        f"{dataset['name']}, {dataset['split']} questions: {dataset['used']} questions about "
+        f"{dataset['papers_with_used_questions']} papers, with "
+        f"{metrics['index']['chunks_per_paper_median']:.0f} passages in the median paper. "
+        "Intervals are 95% and resample papers.",
+        "",
+        "| Method | Recall@5 | nDCG@10 | MRR@10 | Median time |",
+        "|---|---|---|---|---|",
+    ]
+    for name, label in SEARCH_LABEL_DICT.items():
+        summary = metrics["methods"][name]
+        latency = metrics["latency"].get(name)
+        line_list.append(
+            row(
+                label,
+                with_interval(summary["recall_at_5"]),
+                with_interval(summary["ndcg_at_10"]),
+                with_interval(summary["mrr_at_10"]),
+                millis(latency["total"]["p50_s"]) if latency else "",
+            )
+        )
+    line_list += ["", "| Difference | Recall@5 | nDCG@10 |", "|---|---|---|"]
+    for item in metrics["comparisons"]:
+        first, second = SEARCH_LABEL_DICT[item["method"]], SEARCH_LABEL_DICT[item["against"]]
+        line_list.append(
+            row(
+                f"{first} minus {second[0].lower()}{second[1:]}",
+                with_interval(item["recall_at_5"], o_signed=True),
+                with_interval(item["ndcg_at_10"], o_signed=True),
+            )
+        )
+    return "\n".join(line_list) + "\n" + provenance(result)
 
 
 def render_e1(result: dict) -> str:
@@ -371,6 +430,8 @@ def render_e6(result: dict) -> str:
 
 
 RENDERER_DICT: dict[str, Callable[[dict], str]] = {
+    "paper_search_dev": render_paper_search,
+    "paper_search_test": render_paper_search,
     "e1": render_e1,
     "e2": render_e2,
     "e3": render_e3,

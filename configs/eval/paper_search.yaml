@@ -1,0 +1,43 @@
+# Search methods compared on QASPER: questions that people asked about papers, with the
+# paragraphs that other people marked as evidence. Every search is within the question's paper,
+# because the questions assume it ("Which datasets do they use?").
+version: 1
+
+dataset:
+  name: "QASPER v0.3"
+  license: "CC BY 4.0"
+  data_dir: "data/qasper"
+  archives:
+    # every choice is made on these questions
+    dev:
+      url: "https://qasper-dataset.s3.us-west-2.amazonaws.com/qasper-train-dev-v0.3.tgz"
+      sha256: "a28fdf966db827bcee3d873107d6b6669864fb7ca8fbf73a192f5e39191bdb5a"  # pragma: allowlist secret
+      member: "qasper-dev-v0.3.json"
+    # opened once, for the final result
+    test:
+      url: "https://qasper-dataset.s3.us-west-2.amazonaws.com/qasper-test-and-evaluator-v0.3.tgz"
+      sha256: "72a52a41193e2838b8074f80ac074b94f956b84886c36a61c58a7df4171bdd72"  # pragma: allowlist secret
+      member: "qasper-test-v0.3.json"
+
+# keyword, vector, both fused, and both fused then reranked, with the settings of configs/index.yaml
+modes: ["sparse", "dense", "hybrid", "hybrid_rerank"]
+k: 10
+warmup_queries: 3
+# orders averaged for the random control
+random_orders: 20
+
+# fixed before the first run; recall@5 decides
+primary_metric: "recall_at_5"
+comparisons:
+  - { method: "dense", against: "sparse" }
+  - { method: "hybrid", against: "sparse" }
+  - { method: "hybrid", against: "dense" }
+  - { method: "hybrid_rerank", against: "hybrid" }
+
+# intervals resample papers, because questions about one paper are not independent
+bootstrap:
+  resamples: 5000
+  confidence: 0.95
+  seed: 20260101
+
+output: "paper_search"

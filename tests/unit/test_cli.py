@@ -19,6 +19,12 @@ def test_parser_accepts_every_registered_command():
         assert args.handler == handler
 
 
+def test_paper_search_uses_the_dev_questions_by_default():
+    args = build_parser().parse_args(["eval", "papers"])
+    assert args.split == "dev"
+    assert args.o_open_test is False
+
+
 def test_ingest_defaults_to_last_success():
     args = build_parser().parse_args(["ingest"])
     assert args.since == "last_success"

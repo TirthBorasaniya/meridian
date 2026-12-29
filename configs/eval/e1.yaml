@@ -12,7 +12,8 @@ prefetch_sensitivity:
 chunk_size_sensitivity:
   mode: "hybrid_rerank"
   # the live collection is the 400-token point; other sizes are built into temporary collections
-  chunk_tokens: [200, 400, 600]
+  # the embedding model reads at most 510 tokens
+  chunk_tokens: [200, 400, 500]
   overlap_fraction: 0.15
   collection_prefix: "meridian_e1_chunks_"
   o_drop_after: true

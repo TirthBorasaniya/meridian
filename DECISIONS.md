@@ -211,3 +211,37 @@ Alternatives: a warning only (rejected: it is not in the results file); a copy o
 the repository (rejected: 1.2 GB).
 Consequences: code is committed before a run. New weights are a config change, and the build
 fingerprint includes the revision.
+
+## D-012: Search is measured on QASPER's human questions
+Status: accepted (2026-12-29), replaces the retrieval set R for comparing methods
+Context: R was planned as 150 questions that a model writes from single passages, each scored on
+finding that passage. Such questions borrow words from their source, which favors keyword search,
+and every other passage that answers them counts as a miss. R was never built.
+Decision: the methods are compared on QASPER (CC BY 4.0). People wrote its questions after reading
+only the title and abstract of a paper, and other people marked the paragraphs that answer them.
+- Every choice is made on the development questions. The test questions are opened once, for the
+  final number, and the command refuses a second use.
+- A question is searched within its paper, because questions such as "Which datasets do they use?"
+  assume it.
+- Marked paragraphs become character spans, so relevance is the rule of D-002: a chunk counts when
+  it covers at least half of one. With several annotators, each metric takes the best one, as the
+  dataset's evaluator does.
+- Questions without a marked paragraph are left out and counted. Either no annotator found an
+  answer, or the evidence is only a figure, a table, or a section title.
+- Recall@5 decides, because the agent reads six passages. Intervals resample papers. The paper from
+  its start, a random order, and the best possible order show what the scores mean.
+
+Fixed before the first run: the four comparisons in `configs/eval/paper_search.yaml`, and the rule
+for the default. Reranking stays the default only if its recall@5 is above that of the combined
+method with an interval above zero. Otherwise the combined method becomes the default, because
+reranking takes nearly all of the time.
+Expectation, written before the first run: reranking gains 3 to 8 points of recall@5 over the
+combined method, the combined method gains 2 to 5 points over keyword search, and vector and
+keyword search are within 5 points of each other.
+Alternatives: R (rejected for the reasons above); only questions of our own (rejected as the main
+test: 30 labeled questions cannot separate the methods, so they check search across the whole
+corpus instead); one search over all papers (rejected: the questions do not name their paper); a
+model that judges relevance (rejected: its mistakes would be part of the score).
+Consequences: the result describes search within one paper. Answers in figures and tables are not
+covered. The papers are from natural language processing, and the search models may have seen them
+in training.

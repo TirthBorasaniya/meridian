@@ -66,6 +66,43 @@ def test_e1_renders_from_a_results_file(tmp_path):
     assert headline.count("\n") == 4
 
 
+def test_paper_search_shows_every_method_and_signed_differences():
+    module = _renderer()
+    measure = {"value": 0.5, "low": 0.45, "high": 0.55}
+    change = {"value": -0.02, "low": -0.05, "high": 0.01}
+    summary = {name: measure for name in ("recall_at_5", "ndcg_at_10", "mrr_at_10")}
+    latency = {"total": {"p50_s": 0.02}}
+    result = build_result(
+        "paper_search_dev",
+        {
+            "dataset": {
+                "name": "QASPER v0.3",
+                "split": "dev",
+                "used": 888,
+                "papers_with_used_questions": 270,
+            },
+            "index": {"chunks_per_paper_median": 20},
+            "methods": {name: summary for name in module.SEARCH_LABEL_DICT},
+            "latency": {name: latency for name in ("sparse", "dense", "hybrid", "hybrid_rerank")},
+            "comparisons": [
+                {
+                    "method": "dense",
+                    "against": "sparse",
+                    "recall_at_5": change,
+                    "ndcg_at_10": change,
+                }
+            ],
+        },
+        "configs/eval/paper_search.yaml",
+    )
+    block = module.render_block("paper_search_dev", {"paper_search_dev": result})
+    assert block.count("0.500 (0.450 to 0.550)") == 3 * len(module.SEARCH_LABEL_DICT)
+    assert "| Vector minus keyword (BM25) | -0.020 (-0.050 to +0.010) |" in block
+    assert "| Keyword (BM25) | 0.500 (0.450 to 0.550) |" in block
+    assert "| 20 ms |" in block
+    assert "888 questions about 270 papers" in block
+
+
 def test_committed_readme_is_current():
     module = _renderer()
     text = module.README_PATH.read_text()
