@@ -27,6 +27,7 @@ MISSING = "not yet measured"
 EXPERIMENT_FILE_DICT = {
     "paper_search_dev": "paper_search_dev.json",
     "paper_search_test": "paper_search_test.json",
+    "playbook_values": "playbook_values.json",
     "e1": "e1_retrieval.json",
     "e2": "e2_answers.json",
     "e3": "e3_serving.json",
@@ -192,6 +193,44 @@ def render_paper_search(result: dict) -> str:
                 f"{first} minus {second[0].lower()}{second[1:]}",
                 with_interval(item["recall_at_5"], o_signed=True),
                 with_interval(item["ndcg_at_10"], o_signed=True),
+            )
+        )
+    return "\n".join(line_list) + "\n" + provenance(result)
+
+
+VALUE_LABEL_DICT = {
+    "Governing Law": "Governing law, the place",
+    "Notice Period To Terminate Renewal": "Notice to stop a renewal, the length",
+    "Renewal Term": "Renewal, the length",
+}
+
+
+def render_playbook_values(result: dict) -> str:
+    """Return how often the playbook check reads the value that people wrote down."""
+    metrics = result["metrics"]
+    dataset = metrics["dataset"]
+
+    def share(measure: dict) -> str:
+        return (
+            f"{measure['count']}, {measure['value']:.1%} "
+            f"({measure['low']:.1%} to {measure['high']:.1%})"
+        )
+
+    line_list = [
+        f"{dataset['name']}, {dataset['contracts']} {dataset['split']} contracts. Intervals are "
+        "95% and resample companies.",
+        "",
+        "| Clause type and value | Clauses | Right | Left to a person | Wrong |",
+        "|---|---|---|---|---|",
+    ]
+    for name, summary in {**metrics["types"], "All": metrics["all"]}.items():
+        line_list.append(
+            row(
+                VALUE_LABEL_DICT.get(name, name),
+                summary["clauses"],
+                share(summary["right"]),
+                share(summary["left_to_a_person"]),
+                share(summary["wrong"]),
             )
         )
     return "\n".join(line_list) + "\n" + provenance(result)
@@ -432,6 +471,7 @@ def render_e6(result: dict) -> str:
 RENDERER_DICT: dict[str, Callable[[dict], str]] = {
     "paper_search_dev": render_paper_search,
     "paper_search_test": render_paper_search,
+    "playbook_values": render_playbook_values,
     "e1": render_e1,
     "e2": render_e2,
     "e3": render_e3,

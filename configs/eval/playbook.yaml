@@ -1,0 +1,31 @@
+# The playbook check on clauses that people marked in CUAD, against the value that people wrote down
+# for each of them. The rules were written on the training contracts. The test contracts stay
+# sealed, and the code cannot open them.
+version: 1
+
+dataset:
+  name: "CUAD v1"
+  license: "CC BY 4.0"
+  data_dir: "data/cuad"
+  file:
+    url: "https://huggingface.co/datasets/theatticusproject/cuad/resolve/a3c393f5d103fd0c516374e4fdff676c8176dcb1/CUAD_v1/master_clauses.csv"
+    sha256: "4da237bec677bf5b02212d523857cd57a801adde60e8021de063c8cc06823720"  # pragma: allowlist secret
+  # contracts of one company, and near copies, are in the same split
+  split_path: "eval/cuad_split.json"
+split: "validation"
+
+# clause type, what the rule reads, and the column with the value in the file
+types:
+  - { clause: "Governing Law", reads: "place", column: "Governing Law-Answer" }
+  - clause: "Notice Period To Terminate Renewal"
+    reads: "notice period"
+    column: "Notice Period To Terminate Renewal- Answer"
+  - { clause: "Renewal Term", reads: "renewal term", column: "Renewal Term-Answer" }
+
+# intervals resample groups of contracts from one company
+bootstrap:
+  resamples: 5000
+  confidence: 0.95
+  seed: 20260101
+
+output: "playbook_values"

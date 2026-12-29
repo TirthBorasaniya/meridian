@@ -37,13 +37,18 @@ DOWNLOAD_TIMEOUT_S = 120.0
 # ============= Config =============
 
 
-class ArchiveConfig(BaseModel):
-    """One published archive and the file in it that holds a split."""
+class DownloadConfig(BaseModel):
+    """A published file with its checksum."""
 
     model_config = ConfigDict(extra="forbid")
 
     url: str
     sha256: str
+
+
+class ArchiveConfig(DownloadConfig):
+    """One published archive and the file in it that holds a split."""
+
     member: str
 
 
@@ -72,9 +77,9 @@ class QasperSplit:
 # ============= Download =============
 
 
-def fetch_archive(archive: ArchiveConfig, data_dir: str | Path) -> Path:
+def fetch_archive(archive: DownloadConfig, data_dir: str | Path) -> Path:
     """
-    Return the local path of an archive, downloading it when it is missing.
+    Return the local path of a published file, downloading it when it is missing.
 
     Raises
     ------

@@ -1,11 +1,14 @@
 # Evaluation datasets
 
 The search methods are compared on QASPER, which `meridian eval papers` downloads
-(`configs/eval/paper_search.yaml`, D-012). The sets here belong to the agent and to parked
-experiments. Results are written only by the scripts under `src/meridian/eval/` into `results/`.
+(`configs/eval/paper_search.yaml`, D-012). The playbook check of the contract review is measured on
+CUAD, which `meridian eval playbook` downloads (`configs/eval/playbook.yaml`, D-018). The other sets
+here belong to the agent and to parked experiments. Results are written only by the scripts under
+`src/meridian/eval/` into `results/`.
 
 | File | Set | State |
 |---|---|---|
+| `cuad_split.json` | Split of the 510 CUAD contracts by company, with checksums, copied unchanged from the repository that trains the clause model | Complete. The 102 test contracts are sealed |
 | `answer_set.jsonl` | A, 75 questions for the agent | The questions exist. All reference answers are empty |
 | `out_of_scope.jsonl` | O, 25 questions outside the corpus topic, written by hand | Complete |
 | `cache_probes.jsonl` | 30 pairs of questions for the semantic cache, written by hand | Complete, its experiment is parked |

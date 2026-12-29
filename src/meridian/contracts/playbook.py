@@ -145,9 +145,27 @@ def _listed(name_list: list[str]) -> str:
     return " and ".join(filter(None, (", ".join(name_list[:-1]), name_list[-1])))
 
 
+def places_in(text_list: list[str]) -> set[str]:
+    """Return the places whose law the passages of one clause name."""
+    return without_parents_of(set().union(*(read_places(text) for text in text_list)))
+
+
+def lengths_in(
+    reads: Literal["renewal term", "notice period"], text_list: list[str]
+) -> dict[int, Duration] | None:
+    """Return the lengths in the passages of one clause by days, or None when one is not clear."""
+    length_dict: dict[int, Duration] = {}
+    for text in text_list:
+        reading = READER_DICT[reads](text)
+        if reading is None:
+            return None
+        length_dict |= {length.days: length for length in reading}
+    return length_dict
+
+
 def _check_place(rule: PlaceRule, text_list: list[str]) -> Verdict:
     """Compare the place whose law governs with the lists."""
-    place_set = without_parents_of(set().union(*(read_places(text) for text in text_list)))
+    place_set = places_in(text_list)
     if not place_set:
         return Verdict(Outcome.YOU_DECIDE, "No place could be read from this passage.")
     if len(place_set) > 1:
@@ -168,15 +186,12 @@ def _check_place(rule: PlaceRule, text_list: list[str]) -> Verdict:
 
 def _check_length(rule: LengthRule, text_list: list[str]) -> Verdict:
     """Compare a length of time with the limits."""
-    reading_list = [READER_DICT[rule.reads](text) for text in text_list]
-    length_dict: dict[int, Duration] = {}
-    for reading in reading_list:
-        if reading is None:
-            return Verdict(
-                Outcome.YOU_DECIDE,
-                f"The {rule.reads} is stated in business days or in two ways that differ.",
-            )
-        length_dict |= {length.days: length for length in reading}
+    length_dict = lengths_in(rule.reads, text_list)
+    if length_dict is None:
+        return Verdict(
+            Outcome.YOU_DECIDE,
+            f"The {rule.reads} is stated in business days or in two ways that differ.",
+        )
     if not length_dict:
         return Verdict(Outcome.YOU_DECIDE, f"No {rule.reads} could be read from this passage.")
     if len(length_dict) > 1:

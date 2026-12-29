@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "meridian"
 version = "0.2.0"
-description = "Research assistant and retrieval service over a maintained, versioned arXiv corpus with cited answers."
+description = "Search in research papers and review of contracts, with exact citations."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11,<3.12"

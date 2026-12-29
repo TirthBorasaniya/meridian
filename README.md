@@ -1,15 +1,22 @@
 # Meridian
 
-Meridian searches research papers and returns the passages that answer a question, each with its
-exact place in the paper. It compares four ways to search: by keyword, by vector, by both combined,
-and by both combined and then reranked. An agent on top of the search writes answers that cite the
-passages.
+Meridian finds passages in long documents and shows exactly where they stand. It has two parts:
 
-The search is measured on questions that people asked about papers, against passages that other
-people marked. No model wrote a question or judged a result. The agent has unit tests and no
+- **Paper search** returns the passages of research papers that answer a question. It compares four
+  ways to search: by keyword, by vector, by both combined, and by both combined and then reranked.
+  An agent on top of it writes answers that cite the passages.
+- **Contract review** finds clauses in a Word or PDF contract, marks them in the text, and compares
+  them with a company's playbook. A reviewer decides on a screen. It runs on one computer, and the
+  contract does not leave it.
+
+No model wrote a question or judged a result in the numbers below. The agent has unit tests and no
 measured result yet.
 
 ## Results
+
+### Paper search
+
+Questions that people asked about papers, against passages that other people marked.
 
 <!-- results:paper_search_dev:start -->
 QASPER v0.3, dev questions: 888 questions about 276 papers, with 21 passages in the median paper. Intervals are 95% and resample papers.
@@ -44,7 +51,21 @@ opened. They give the final number once.
 <!-- results:paper_search_test:start -->
 <!-- results:paper_search_test:end -->
 
-## How the comparison works
+### Contract review
+
+For three of the eight checked clause types, code compares a value with the playbook. This is how
+often it reads the value that people wrote down for a clause. A clause with no value or with several
+is left to a person.
+
+<!-- results:playbook_values:start -->
+<!-- results:playbook_values:end -->
+
+The passages are those that people marked, so the table measures the rules and not the model that
+finds the clauses. That model has its results in the
+[repository that trains it](https://github.com/TirthBorasaniya/llm-post-training-platform#clause-finder-1).
+They are not repeated here, because the whole path from an upload to a verdict is not measured yet.
+
+## How the search comparison works
 
 - **Questions.** [QASPER](https://huggingface.co/datasets/allenai/qasper) holds questions that
   people wrote after reading only the title and abstract of a paper. Other people answered them from
@@ -64,7 +85,32 @@ opened. They give the final number once.
 The comparisons and the rule for the default method were written down before the first run
 ([D-012](DECISIONS.md)).
 
+## How the contract review works
+
+1. **Upload.** A Word or PDF contract becomes one text in which every paragraph keeps its place. Word
+   does not store its automatic section numbers, so they are counted from the rules in the file
+   ([D-016](DECISIONS.md)). Tracked changes are shown as accepted. Hidden text, footnotes, and text
+   boxes are left out, and the screen says so.
+2. **Clauses.** A small language model reads the contract in parts and quotes the passages of eight
+   clause types. It runs on the processor.
+3. **Citations.** A quote counts only where the contract has the same words, and what the screen shows
+   is cut from the contract. Text that the model made up has no place and is reported.
+4. **Playbook.** Code compares places and lengths of time with the positions in
+   `configs/playbook.yaml`. It decides only when a passage names exactly one value. Everything else
+   says "You decide" ([D-018](DECISIONS.md)).
+5. **Review.** The screen shows the contract next to its clauses. For each one, the reviewer records
+   whether it needs a change. A decision names the version of the playbook it was made under.
+
+Each clause type is in one of four states. "Not found" is a question to the reviewer, because the
+model misses clauses. The 33 types that nobody asks about are listed as "not checked"
+([D-017](DECISIONS.md)).
+
+The playbook is a sample for a company that buys software and services. Its positions are drafts that
+no lawyer has reviewed. Meridian does not give legal advice.
+
 ## Quickstart
+
+### Paper search
 
 Requires [uv](https://docs.astral.sh/uv/). The comparison needs no Docker, no API key, and no GPU.
 
@@ -88,7 +134,23 @@ make backfill   # fetches and parses the papers, one request every 3 seconds
 make index      # builds the search index
 ```
 
+### Contract review
+
+Requires uv, Node 22 or newer, and the clause model: a folder with `bundle.json` and a model file of
+1 GB. The [training repository](https://github.com/TirthBorasaniya/llm-post-training-platform) builds
+it with `make contracts-demo-build`. It is not published yet.
+
+```bash
+MERIDIAN_CLAUSE_MODEL=<folder> make contracts   # builds the screen and serves it on port 8010
+```
+
+Reading a contract takes minutes on a laptop, and clauses appear as they are found. Without the
+model, a contract is shown and nothing is checked. Uploads, answers, and decisions are in
+`data/contracts`, which only the current user of the computer can open.
+
 ## Architecture
+
+### Paper search
 
 ```mermaid
 flowchart LR
@@ -111,6 +173,28 @@ flowchart LR
 | Agent | Route, rewrite, retrieve, grade, generate, verify | `src/meridian/agent/` |
 | API and page | Server-sent events, caches, rate limits | `src/meridian/serving/` |
 
+### Contract review
+
+```mermaid
+flowchart LR
+  U[Word or PDF] --> T[text with places<br/>and section numbers] --> M[clause model<br/>reads part by part]
+  M --> Q[quotes found<br/>word for word] --> C[playbook check] --> S[review screen] --> D[decision]
+  T --> S
+  M -.->|every answer| DB[(SQLite)]
+  D -.-> DB
+```
+
+| Component | Implementation | Code |
+|---|---|---|
+| Upload | Word through its XML, PDF through `pypdf`, limits on size | `document.py`, `word.py`, `word_numbers.py` |
+| Clause model | 1.5B model in 4 bits, `llama.cpp`, its own prompt and threshold | `clause_model.py` |
+| Findings | Exact places, sure and unsure passages | `findings.py` |
+| Playbook | Lists of places and limits for lengths of time | `playbook.py`, `values.py`, `places.py` |
+| Storage | Files, answers, decisions; everything else is derived | `store.py`, `reading.py` |
+| API and screen | FastAPI, React and TypeScript | `app.py`, `service.py`, `review.py`, `web/` |
+
+The code is in `src/meridian/contracts/`.
+
 ## State of each part
 
 | Part | State |
@@ -118,6 +202,7 @@ flowchart LR
 | Search within a paper | Measured on people's questions, see [Results](#results) |
 | Search across the 199 papers | Runs. 30 questions with marked passages are being prepared, and no result exists |
 | Agent, API, page | Unit tests with stand-in models. No measured result |
+| Contract review | Runs from an upload to a decision, tried on three Word contracts of a public negotiation benchmark. The values that the rules read are measured, the whole path is not |
 | Serving measurements and semantic cache | Parked |
 | Daily ingestion, gates, rebuilds, releases | Parked |
 | Embedder training | Parked |
@@ -132,6 +217,8 @@ sentences that the same judge rejects ([D-014](DECISIONS.md)).
 
 ## Limitations
 
+Paper search:
+
 - The result describes search within one paper. Finding the right paper is not measured.
 - Answers that stand only in a figure or a table are not covered.
 - QASPER's papers are from natural language processing and have been public for years, so the search
@@ -139,6 +226,15 @@ sentences that the same judge rejects ([D-014](DECISIONS.md)).
 - Annotators do not always agree on the passages, and a passage that nobody marked counts as wrong
   even when it answers the question.
 - The time per question is measured on one machine with an index in memory.
+
+Contract review:
+
+- Eight of 41 clause types are checked. Code decides three of them, and the reviewer the rest.
+- The model was trained on contracts from public filings. How well it reads other contracts is not
+  measured.
+- Scans, old `.doc` files, and files with a password cannot be read.
+- There is no login. The server answers only on the computer it runs on.
+- It does not write the Word file with changes yet.
 
 ## Design decisions
 
@@ -152,6 +248,9 @@ sentences that the same judge rejects ([D-014](DECISIONS.md)).
 - D-013: Parts without a result are parked.
 - D-014: The answer scores of August 2026 are withdrawn.
 - D-015: The combined search is the default, and reranking is off.
+- D-016: The contract review runs alone and stores only what cannot be derived.
+- D-017: A clause is found, unsure, not found, or not checked.
+- D-018: Code decides lists and lengths, and a person decides the rest.
 
 ## Repository layout
 
@@ -162,13 +261,15 @@ src/meridian/
   eval/        paper search comparison, metrics, span relevance; parked: experiments E3 to E6
   agent/       graph, prompts, citations
   serving/     API, page, caches, rate limits
+  contracts/   contract review: upload, clause model, playbook, storage, API
   embedder/    parked: training pairs and fine-tuning
   release/     parked: index snapshots
   common/      settings, configs, model client, results files
 configs/       one YAML file per concern
-eval/          question sets of the agent
+eval/          question sets of the agent, split of the CUAD contracts
 results/       results files, written only by scripts
 scripts/       README tables, review tools
+web/           review screen in React and TypeScript
 space/, slurm/ parked: hosted demo, training job
 tests/         unit, integration, end-to-end
 docs/          architecture and ingestion runbook
@@ -178,4 +279,5 @@ docs/          architecture and ingestion runbook
 
 The code is under the MIT license. QASPER is by the Allen Institute for AI under CC BY 4.0 and is
 downloaded, not stored here. The arXiv papers keep the licenses of their authors, and their text is
-never committed.
+never committed. The clause types and the written values are from CUAD by The Atticus Project under
+CC BY 4.0. The repository holds only the split of its contracts.

@@ -305,3 +305,52 @@ The thresholds were never measured. In a check on 200 of the questions, more tha
 passages among the first six scored below the lower threshold, so the agent would drop them. They
 need new values before the agent uses `hybrid_rerank` again. The same check showed where the reranker
 goes wrong: it put the opening of the paper first about three times as often as the combined search.
+
+## D-016: The contract review runs alone and stores only what cannot be derived
+Status: accepted (2026-12-29)
+Context: a reviewer of contracts needs neither the paper index nor an API key, and contracts are
+confidential. Reading one takes minutes, so a stop in the middle has to be harmless. Word stores the
+rules for its section numbers and not the numbers, and a lawyer looks a clause up by its number.
+Decision: the contract review has its own server, which answers only on the local computer. A folder
+holds the uploaded files and one SQLite file with the text, every answer of the model, and every
+decision. Findings, verdicts, and progress are computed from these. The reader counts the numbers of
+Word from the list rules and keeps them next to the text, so a quote holds only characters of the
+file.
+Alternatives: one server with the paper search (rejected: it loads three models and needs Qdrant);
+Postgres and an object store (not needed for one user on one computer; the store is one class, so it
+can be replaced); numbers inside of the text (rejected: a quote would then differ from the file);
+storing findings (rejected: they would be stale after a change of the playbook).
+Consequences: a killed reading loses at most one answer, and a test kills one. There is no login, so
+the server must not be opened to a network. A new rule in the reader needs a new `READER_VERSION`,
+because stored places refer to the text it wrote.
+
+## D-017: A clause is found, unsure, not found, or not checked
+Status: accepted (2026-12-29)
+Context: the clause model comes with a threshold that gives the best F1. Dropping every quote below it
+hides clauses that the contract has, and a reviewer would not learn that something was dropped. The
+model also knows 41 types, of which the playbook has positions for eight.
+Decision: the threshold sorts and never hides. A quote above it makes a type "found". Quotes below it,
+and answers with text that is not in the contract, make it "unsure" and are shown as such. "Not found"
+means that the model read the whole contract and answered none everywhere, and it is put to the
+reviewer as a question. Types that nobody asked about are listed as "not checked".
+Alternatives: the threshold as a filter (rejected for the reason above); asking about all 41 types
+(rejected for now: it takes about five times as long, and the model is weak on the rare types).
+Consequences: the reviewer sees some wrong passages marked as unsure. A better model replaces the
+folder, and the four states stay.
+
+## D-018: Code decides lists and lengths, and a person decides the rest
+Status: accepted (2026-12-29)
+Context: a verdict that is wrong is worse than none, because a reviewer may not look again. Some
+positions are a list or a limit. Others, such as who may assign the contract, need judgment.
+Decision: a position can have a rule for a list of places or for the longest length of time. The rule
+reads the passages that the model is sure of, never the model's words. It decides only when they name
+exactly one value. Two values, a value in business days, digits that differ from the words, or an
+unsure passage go to the reviewer. The rules were written on the training contracts of CUAD. They are
+measured on the validation contracts against the values that people wrote down
+(`results/playbook_values.json`).
+Alternatives: a language model that judges every position (rejected for now: its mistakes would look
+like verdicts, and there is no test of them yet); the labels of ContractNLI (they are about
+confidentiality clauses, for which this playbook has no position; they fit a later check of free
+text).
+Consequences: five of the eight types always say "You decide". The measurement uses passages that
+people marked, so it leaves out the mistakes of the clause model.

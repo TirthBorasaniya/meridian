@@ -95,6 +95,11 @@ def _add_paper_search_args(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _add_playbook_eval_args(parser: argparse.ArgumentParser) -> None:
+    _add_eval_args(parser)
+    parser.add_argument("--data-dir", default=None, help="folder of the downloaded file")
+
+
 def _add_build_set_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--n-items", type=int, default=150)
     parser.add_argument("--n-fast", type=int, default=40)
@@ -184,6 +189,12 @@ COMMAND_LIST: list[CommandSpec] = [
         "meridian.eval.paper_search:cli_eval",
         "compare the search methods on human questions about papers (QASPER)",
         _add_paper_search_args,
+    ),
+    (
+        ("eval", "playbook"),
+        "meridian.eval.playbook_eval:cli_eval",
+        "compare the values that the playbook check reads with those that people wrote down",
+        _add_playbook_eval_args,
     ),
     (
         ("eval", "retrieval"),
