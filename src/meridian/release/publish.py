@@ -1,5 +1,5 @@
 """Publish the live index to the private dataset repo: the Qdrant snapshot, the ingestion
-manifest, the gate baseline, and a release manifest, then move `latest.json` (SPEC S3.9).
+manifest, the gate baseline, and a release manifest, then move `latest.json`.
 
 `latest.json` is uploaded last, so a reader never sees a pointer to a partial release.
 """
@@ -51,7 +51,7 @@ def build_release_manifest(
     sha_dict: dict[str, str],
     moment: datetime,
 ) -> dict:
-    """Return the release manifest with the SPEC S3.9 fields plus file hashes."""
+    """Return the release manifest: index version, counts, gate result, and file hashes."""
     return {
         "name": name,
         "index_version": index_version,

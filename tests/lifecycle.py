@@ -1,4 +1,4 @@
-"""The index lifecycle scenario of SPEC S7, shared by the in-memory unit test and the
+"""The index lifecycle scenario, shared by the in-memory unit test and the
 integration test against the compose Qdrant server: build v1, run R-fast, switch the alias,
 rebuild into v2 through the full gate, ingest a fixture batch, force a failing gate, assert the
 batch points are deleted, and roll back.

@@ -6,7 +6,7 @@ answer_split: "full"
 out_of_scope_path: "eval/out_of_scope.jsonl"
 # corpus-only answers, so faithfulness is measured against retrieved paper chunks
 o_web_fallback: false
-# every cited sentence is judged during evaluation (SPEC S4.1)
+# every cited sentence is judged during evaluation
 verify_sample_rate: 1.0
 ragas:
   timeout_s: 600

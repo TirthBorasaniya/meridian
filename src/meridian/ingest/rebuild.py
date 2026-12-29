@@ -1,4 +1,4 @@
-"""Eval-gated rebuilds (SPEC S3.7): build `meridian_v{N+1}`, run the full evaluation on the
+"""Eval-gated rebuilds: build `meridian_v{N+1}`, run the full evaluation on the
 candidate and on the live version, and move the alias atomically only when the candidate is
 not worse on recall@5 and nDCG@10 by more than `max_regression` and not worse on faithfulness
 by more than 0.02. One previous version is kept for rollback.

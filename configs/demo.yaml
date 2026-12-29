@@ -1,5 +1,5 @@
 # Serving profile for the public demo Space (MERIDIAN_SERVING_PROFILE=demo): web fallback off,
-# per-IP limits on, answers cached by index version (SPEC S5.2).
+# per-IP limits on, answers cached by index version.
 version: 1
 
 verify_sample_rate: 0.3

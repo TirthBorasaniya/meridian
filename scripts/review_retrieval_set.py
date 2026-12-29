@@ -1,4 +1,4 @@
-"""Interactive manual review of 30 random items of the retrieval set R (SPEC S6.1).
+"""Interactive manual review of 30 random items of the retrieval set R.
 
 For each sampled item the reviewer sees the question, the source chunk, and the top 10 chunks
 retrieved by the full pipeline. The reviewer marks the item valid or invalid, may add other

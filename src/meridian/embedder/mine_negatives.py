@@ -1,6 +1,6 @@
 """Hard negatives with `sentence_transformers.util.mine_hard_negatives` and the current embedding
 model: candidates ranked 10 to 50, a relative margin so near-duplicates of the positive are not
-negatives, and no negative from the positive's own section (SPEC S3.8).
+negatives, and no negative from the positive's own section.
 """
 
 import json

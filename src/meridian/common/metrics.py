@@ -1,4 +1,4 @@
-"""Prometheus metrics with the `meridian_` prefix (SPEC S5)."""
+"""Prometheus metrics with the `meridian_` prefix."""
 
 from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram
 

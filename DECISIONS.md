@@ -25,11 +25,10 @@ path is kept in `src/meridian/retrieval/legacy.py` only as the E1 baseline.
 
 ## D-002: Chunk payloads carry character spans into the parsed text
 Status: accepted (2026-10-14)
-Context: labeled retrieval relevance (SPEC S6.1) is defined on character spans of the parsed
-paper, so that labels stay valid when the chunker changes.
+Context: labeled retrieval relevance is defined on character spans of the parsed paper, so that labels stay valid when the chunker changes.
 Decision: the cleaned parser output is the coordinate system. Every chunk payload stores
 `char_start`, `char_end`, `chunk_index`, `token_count`, and `parser_version` in addition to the
-SPEC S3.4 fields. Chunk windows are cut from tokenizer offsets, so a chunk's text is exactly
+paper metadata. Chunk windows are cut from tokenizer offsets, so a chunk's text is exactly
 `parsed_text[char_start:char_end]`.
 Alternatives: label by chunk id (rejected: ids change with the chunker); fuzzy text matching
 at evaluation time (rejected: ambiguous on repeated passages).
@@ -38,9 +37,9 @@ Consequences: any change to the parser's output must bump `parser.parser_version
 
 ## D-003: Increments advance an oldest-first watermark with a lookback and a version check
 Status: accepted (2026-10-14)
-Context: SPEC S3.6 runs `meridian ingest --since last_success` daily. arXiv announces papers
+Context: `meridian ingest --since last_success` runs daily. arXiv announces papers
 a day or more after submission, the recorded topic query matches several hundred submissions
-a day, and SPEC S3.2 requires a newer version to replace the older one's points.
+a day, and a newer version of a paper has to replace the older one's points.
 Decision: an increment queries `submittedDate` from the last accepted watermark minus
 `lookback_days` (3), sorted ascending, and processes at most `max_papers_per_run` new
 versions. The watermark advances to the last processed submission, or to the window end when
@@ -73,7 +72,7 @@ corpus. The README states this.
 ## D-005: Training pairs come from non-evaluation papers, topped up beyond the corpus
 Status: accepted (2026-10-14)
 Context: R samples chunks stratified by paper, so most of the 199 corpus papers are referenced
-by R, and SPEC S3.8 forbids any evaluation paper from contributing training text. The
+by R, and a paper used for evaluation must not contribute training text. The
 remaining corpus papers may not yield 10,000 diverse pairs.
 Decision: the training pool is every live chunk of a paper outside the R, A, and O exclusion
 list. When it holds fewer than `min_pool_chunks`, relevance-ranked papers from the recorded
@@ -109,9 +108,9 @@ daily release, which bounds its hit rate on the demo.
 
 ## D-007: The demo Space runs the Qdrant server binary next to the API
 Status: accepted (2026-10-14)
-Context: SPEC S5.2 prefers Qdrant local mode inside the Space if it supports named sparse
-vectors and the RRF Query API, verified by a test in the image build. Releases, however, are
-Qdrant server snapshots (SPEC S3.9), and local mode cannot restore a server snapshot.
+Context: Qdrant local mode inside the Space would avoid a second process, if it supports
+named sparse vectors and the RRF Query API. Releases, however, are
+Qdrant server snapshots, and local mode cannot restore a server snapshot.
 Decision: the image build runs `space/check_local_mode.py`, which records in the image whether
 local mode supports the query pattern. The container then runs the Qdrant server binary,
 copied from the pinned `qdrant/qdrant:v1.19.2` image, as a second process, and restores the
@@ -139,8 +138,8 @@ reasoning tokens ahead of the short JSON answer. The client also strips inline
 `<think>...</think>` blocks from completions, because some models return reasoning in the
 content, and a block left in place would break JSON parsing. The rule that no Llama model
 writes training pairs stays, now with its rationale stated as the Llama license in general.
-Alternatives: gpt-oss-120b as both generator and judge (rejected: SPEC S4.3 requires a judge
-different from the generator, so faithfulness would be self-assessed).
+Alternatives: gpt-oss-120b as both generator and judge (rejected: the generator
+would assess its own faithfulness).
 Consequences:
 - The question writer and the reference-answer drafter are now the same model as the
   generator. R labels and references are produced before and independently of any answer, and
@@ -193,7 +192,7 @@ model without a published price is null, and cost conversion raises an error nam
 instead of estimating.
 Alternatives: keep `qwen/qwen3.6-27b` (rejected: not listed on the models page, so its
 availability and price were unverified); `openai/gpt-oss-120b` as judge (rejected: it is the
-generator, and SPEC S4.3 requires a different judge).
+generator, which must not judge itself).
 Consequences: judge calls are the most expensive per token of the three models, and the judge
 runs on every cited sentence in evaluation, so E2 and E3 costs will be dominated by it. If the
 judge is withdrawn, `configs/models.yaml` needs another non-generator model and its price.

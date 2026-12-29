@@ -44,7 +44,7 @@ class Chunk:
 
 
 class ChunkPayload(BaseModel):
-    """Qdrant payload of one chunk; the first fourteen fields are the SPEC S3.4 schema."""
+    """Qdrant payload of one chunk; paper metadata, position, and text."""
 
     model_config = ConfigDict(extra="forbid")
 

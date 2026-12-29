@@ -1,5 +1,5 @@
 """Fine-tuning with `SentenceTransformerTrainer` and `MultipleNegativesRankingLoss`, starting from
-the current embedding model, with early stopping on dev recall@10 (SPEC S3.8). Batch size 64 on a
+the current embedding model, with early stopping on dev recall@10. Batch size 64 on a
 GPU, 32 on CPU; the report records the hardware and wall-clock time.
 """
 

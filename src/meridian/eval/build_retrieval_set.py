@@ -1,4 +1,4 @@
-"""Construction of the labeled retrieval set R from the live collection (SPEC S6.1).
+"""Construction of the labeled retrieval set R from the live collection.
 
 Chunks are sampled stratified by paper and section, one question is written per chunk by the
 `question_writer` role, questions whose content tokens overlap the chunk by more than the

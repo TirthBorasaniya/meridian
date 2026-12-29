@@ -1,4 +1,4 @@
-"""Write the private manual-review sheets to `.planning/review/` (gitignored).
+"""Write the private manual-review sheets to `data/review/` (gitignored).
 
 Usage::
 

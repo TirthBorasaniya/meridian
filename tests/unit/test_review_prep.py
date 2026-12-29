@@ -106,6 +106,6 @@ def test_missing_sources_fail_clearly(tmp_path, parsed_dir):
 
 def test_review_directory_is_never_tracked():
     ignored = subprocess.run(
-        ["git", "check-ignore", ".planning/review/retrieval_review.md"], capture_output=True
+        ["git", "check-ignore", "data/review/retrieval_review.md"], capture_output=True
     )
     assert ignored.returncode == 0

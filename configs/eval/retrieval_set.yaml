@@ -1,4 +1,4 @@
-# Construction of the labeled retrieval set R (SPEC S6.1).
+# Construction of the labeled retrieval set R.
 version: 1
 
 n_items: 150

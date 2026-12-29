@@ -1,4 +1,4 @@
-# Domain-adapted embedding model (SPEC S3.8).
+# Domain-adapted embedding model.
 version: 1
 
 base_model: "BAAI/bge-small-en-v1.5"

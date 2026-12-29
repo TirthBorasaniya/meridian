@@ -1,5 +1,5 @@
 """Span-based relevance: a retrieved chunk is relevant to a labeled span when it is from the same
-paper version and covers at least half of the span's characters (SPEC S6.1).
+paper version and covers at least half of the span's characters.
 """
 
 from dataclasses import dataclass

@@ -1,5 +1,5 @@
 """Backfill and daily incremental ingestion with deduplication, version replacement, the fast
-regression gate, and batch rollback (SPEC S3.6).
+regression gate, and batch rollback.
 
 An increment fetches papers submitted since the last accepted watermark (oldest first, capped),
 skips versions already in the manifest, downloads, parses, chunks, embeds, and upserts them into
@@ -154,7 +154,7 @@ def default_context(collection: str | None = None) -> IngestContext:
 
 @dataclass
 class BatchRecord:
-    """The record every batch writes (SPEC S3.6)."""
+    """The record every batch writes."""
 
     batch_id: str
     kind: str

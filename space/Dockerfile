@@ -40,7 +40,7 @@ COPY --chown=user eval ./eval
 COPY --chown=user space ./space
 RUN uv sync --frozen
 
-# SPEC S5.2: the image build records whether local mode supports this query pattern
+# the image build records whether local mode supports this query pattern
 RUN python space/check_local_mode.py --output space/local_mode_check.json
 # model weights are baked into the image so a cold start does not download them
 RUN python space/preload_models.py

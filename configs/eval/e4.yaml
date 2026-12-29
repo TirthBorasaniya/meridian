@@ -1,5 +1,5 @@
 # E4: seven simulated daily batches replayed from historical dates, plus every recorded
-# scheduled CI run (SPEC S6.2).
+# scheduled CI run.
 version: 1
 
 start_date: "2024-11-04"

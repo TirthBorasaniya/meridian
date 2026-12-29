@@ -1,4 +1,4 @@
-"""Per-IP rate limiting with a per-minute and a per-day window (SPEC S5.2: 10 per minute, 100 per
+"""Per-IP rate limiting with a per-minute and a per-day window (demo: 10 per minute, 100 per
 day in the public demo). Fixed windows in Redis when configured, else in process memory.
 """
 

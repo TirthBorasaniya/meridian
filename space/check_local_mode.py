@@ -1,4 +1,4 @@
-"""Build-time check (SPEC S5.2): does Qdrant local mode support named sparse vectors with the IDF
+"""Build-time check: does Qdrant local mode support named sparse vectors with the IDF
 modifier and the RRF Query API fusion used by Meridian? The result is written to a JSON file
 in the image. The Space runs the Qdrant server binary either way, because releases are server
 snapshots and local mode cannot restore them (DECISIONS.md D-007).

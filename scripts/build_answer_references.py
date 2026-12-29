@@ -1,4 +1,4 @@
-"""Draft reference answers for answer-set items that lack one (SPEC S6.1).
+"""Draft reference answers for answer-set items that lack one.
 
 For each item the full retrieval pipeline returns the top passages from the live index, and the
 `question_writer` role (never the generator) writes a reference answer from them. The papers of

@@ -1,7 +1,7 @@
 """Private review sheets for the two manual reviews: the 30 sampled retrieval items and every
 LLM-drafted reference answer. Passages are resolved from the parsed papers under `data/parsed`,
 so the sheets hold paper text and must stay out of version control (they are written under the
-gitignored `.planning/review/`).
+gitignored `data/review/`).
 """
 
 import json
@@ -11,7 +11,7 @@ from meridian.eval.datasets import read_jsonl
 
 # ============= Constants =============
 
-REVIEW_DIR = Path(".planning/review")
+REVIEW_DIR = Path("data/review")
 PARSED_DIR = Path("data/parsed")
 RETRIEVAL_FILE = "retrieval_review.md"
 REFERENCE_FILE = "reference_review.md"

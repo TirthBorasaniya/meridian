@@ -181,7 +181,7 @@ def decide_promotion(
     gate_config: GateConfig,
 ) -> tuple[bool, list[str]]:
     """
-    Apply SPEC S3.7: promote unless recall@5 or nDCG@10 is worse by more than
+    Promote unless recall@5 or nDCG@10 is worse by more than
     `max_regression`, or faithfulness is worse by more than `faithfulness_max_regression`.
 
     Parameters

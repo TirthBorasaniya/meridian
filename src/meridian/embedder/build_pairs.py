@@ -1,4 +1,4 @@
-"""Synthetic (query, positive chunk) training pairs (SPEC S3.8).
+"""Synthetic (query, positive chunk) training pairs.
 
 The pool is every live-collection chunk from a paper outside the exclusion list (R, A, O); when
 it is smaller than `min_pool_chunks`, relevance-ranked papers beyond the corpus are downloaded,

@@ -1,4 +1,4 @@
-# Versioned index snapshots on the private Hugging Face dataset repo (SPEC S3.9).
+# Versioned index snapshots on the private Hugging Face dataset repo.
 version: 1
 
 snapshot_prefix: "snapshots"

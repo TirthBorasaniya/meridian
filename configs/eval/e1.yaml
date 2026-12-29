@@ -1,4 +1,4 @@
-# E1: retrieval quality and per-stage latency per configuration (SPEC S6.2).
+# E1: retrieval quality and per-stage latency per configuration.
 version: 1
 
 retrieval_set_path: "eval/retrieval_set.jsonl"

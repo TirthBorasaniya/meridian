@@ -209,8 +209,8 @@ Full context and alternatives are in [DECISIONS.md](DECISIONS.md).
   chain-of-thought papers, and the R-fast gate does not measure that drift.
 - **Corpus gap.** Papers submitted between the backfill's 2024-12-31 ceiling and the backfill
   date are not in the corpus (D-004).
-- **Baseline drift.** As SPEC S3.6 requires, the R-fast baseline is updated after every
-  accepted batch. Small regressions within 0.02 can therefore accumulate over many batches.
+- **Baseline drift.** The R-fast baseline is updated after every accepted
+  batch. Small regressions within 0.02 can therefore accumulate over many batches.
 - **Uncited sentences are removed.** The verifier treats an uncited sentence as unsupported,
   which can drop connective sentences; E2 reports the unsupported-sentence rate.
 - **Score bands are not tuned.** The accept and reject reranker scores (0.7 and 0.2) are set a
