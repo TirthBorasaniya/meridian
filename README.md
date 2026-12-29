@@ -186,7 +186,7 @@ flowchart LR
 
 | Component | Implementation | Code |
 |---|---|---|
-| Upload | Word through its XML, PDF through `pypdf`, limits on size | `document.py`, `word.py`, `word_numbers.py` |
+| Upload | Word through its XML, PDF through PyMuPDF, limits on size | `document.py`, `word.py`, `word_numbers.py` |
 | Clause model | 1.5B model in 4 bits, `llama.cpp`, its own prompt and threshold | `clause_model.py` |
 | Findings | Exact places, sure and unsure passages | `findings.py` |
 | Playbook | Lists of places and limits for lengths of time | `playbook.py`, `values.py`, `places.py` |

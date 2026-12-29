@@ -319,6 +319,8 @@ file.
 Alternatives: one server with the paper search (rejected: it loads three models and needs Qdrant);
 Postgres and an object store (not needed for one user on one computer; the store is one class, so it
 can be replaced); numbers inside of the text (rejected: a quote would then differ from the file);
+`pypdf` instead of PyMuPDF for PDFs (rejected: it needed minutes for a contract of 154 pages and
+broke words in two of the 82 validation contracts);
 storing findings (rejected: they would be stale after a change of the playbook).
 Consequences: a killed reading loses at most one answer, and a test kills one. There is no login, so
 the server must not be opened to a network. A new rule in the reader needs a new `READER_VERSION`,

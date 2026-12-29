@@ -5,8 +5,8 @@ the screen shows is cut from it. Paragraphs keep their range, their section numb
 """
 
 import bisect
-import io
 import logging
+import threading
 from collections.abc import Iterator
 from typing import Literal
 
@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 READER_VERSION = 1
 PARAGRAPH_BREAK = "\n\n"
 PDF_START = b"%PDF-"
+# the PDF library works in one thread at a time
+PDF_LOCK = threading.Lock()
 ZIP_START = b"PK\x03\x04"
 # old Word files and files with a password share this container
 OLE_START = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
@@ -113,17 +115,22 @@ def read_pdf(data: bytes, max_pages: int) -> ContractDocument:
     UnreadableError
         If the file is damaged, protected, too long, or has no text.
     """
-    from pypdf import PdfReader
-    from pypdf.errors import PyPdfError
+    import pymupdf
 
+    # warnings about a file would go to the terminal
+    pymupdf.TOOLS.mupdf_display_errors(False)
+    # a ligature such as "fi" is one character in a PDF and two letters in every quote
+    flags = pymupdf.TEXTFLAGS_TEXT & ~pymupdf.TEXT_PRESERVE_LIGATURES
     try:
-        reader = PdfReader(io.BytesIO(data))
-        if reader.is_encrypted:
-            raise UnreadableError("This PDF is protected with a password.")
-        if len(reader.pages) > max_pages:
-            raise UnreadableError(f"This PDF has more than {max_pages} pages.")
-        page_list = [page.extract_text() or "" for page in reader.pages]
-    except (PyPdfError, KeyError, IndexError, AttributeError, TypeError, RecursionError) as error:
+        with PDF_LOCK, pymupdf.open(stream=data, filetype="pdf") as pdf:
+            if pdf.needs_pass:
+                raise UnreadableError("This PDF is protected with a password.")
+            if pdf.page_count > max_pages:
+                raise UnreadableError(f"This PDF has more than {max_pages} pages.")
+            page_list = [page.get_text("text", flags=flags) for page in pdf]
+    except UnreadableError:
+        raise
+    except (RuntimeError, ValueError, pymupdf.mupdf.FzErrorBase) as error:
         logger.warning("pdf not readable", extra={"error": type(error).__name__})
         raise UnreadableError(
             "This PDF is damaged or uses a format that cannot be read."
