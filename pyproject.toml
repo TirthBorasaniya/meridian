@@ -68,6 +68,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "meridian.serving" = ["ui/*"]
+"meridian.contracts" = ["ui/*", "ui/assets/*"]
 "meridian.agent" = ["prompts/*.txt"]
 
 # CPU-only torch wheels on Linux keep CI and container images small; macOS

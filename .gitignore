@@ -60,8 +60,9 @@ data/eval_results/*
 # Model, package, and LLM response caches
 .cache/
 
-# Node (no JS in the project today; defensive)
+# Node, and the built review screen, which `make contracts-screen` puts into the package
 node_modules/
+/src/meridian/contracts/ui/
 
 # Prefect local state
 .prefect/

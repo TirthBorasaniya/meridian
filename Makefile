@@ -12,6 +12,7 @@ RUN := uv run --frozen
 COMPOSE := docker compose
 
 .PHONY: setup lint format typecheck test test-integration test-e2e record-e2e up down logs demo \
+	contracts contracts-screen contracts-types test-web \
 	backfill index ingest rebuild rollback scheduler retrieval-set review-set prepare-review references \
 	paper-search eval-retrieval eval-answers eval-serving eval-ingest eval-embedder eval-demo \
 	embedder-pairs embedder-negatives embedder-train embedder-push train-embedder \
@@ -60,6 +61,28 @@ down:
 
 logs:
 	$(COMPOSE) logs -f --tail=200
+
+# ============= Contract review =============
+
+# needs the clause model: MERIDIAN_CLAUSE_MODEL=<folder> make contracts
+contracts: contracts-screen
+	$(RUN) --extra contracts meridian contracts serve
+
+# builds the review screen into the package; needs Node 22 or newer
+contracts-screen: web/node_modules
+	npm --prefix web run build
+
+web/node_modules: web/package-lock.json
+	npm --prefix web ci
+	touch web/node_modules
+
+# writes the types of the screen from the models of the API
+contracts-types:
+	$(RUN) python scripts/export_contract_types.py
+
+test-web: web/node_modules
+	npm --prefix web run check
+	npm --prefix web test
 
 # ============= Corpus and index =============
 

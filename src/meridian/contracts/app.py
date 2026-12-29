@@ -158,8 +158,9 @@ def create_app(service: ContractService | None = None) -> FastAPI:
         page = UI_DIR / "index.html"
         return FileResponse(page) if page.is_file() else HTMLResponse(MISSING_UI, 503)
 
-    if (UI_DIR / "assets").is_dir():
-        app.mount("/assets", StaticFiles(directory=UI_DIR / "assets"), name="assets")
+    # the screen can be built while the server runs
+    assets = StaticFiles(directory=UI_DIR / "assets", check_dir=False)
+    app.mount("/assets", assets, name="assets")
     return app
 
 

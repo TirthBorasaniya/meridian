@@ -1,6 +1,7 @@
 """Unit tests for the contract review from the upload to the decision: the store, the reading that
 survives a kill, what the screen is told, and the API."""
 
+import importlib.util
 import subprocess
 import sys
 import time
@@ -310,6 +311,18 @@ def test_the_server_answers_only_as_this_computer(open_client):
     assert "http" not in policy
 
 
+def test_the_screen_is_served_as_soon_as_it_is_built(open_client, tmp_path, monkeypatch):
+    monkeypatch.setattr("meridian.contracts.app.UI_DIR", tmp_path / "ui")
+    client = open_client()
+    assert client.get("/").status_code == 503
+    (tmp_path / "ui" / "assets").mkdir(parents=True)
+    (tmp_path / "ui" / "index.html").write_text("<p>Screen</p>")
+    (tmp_path / "ui" / "assets" / "a.js").write_text("1")
+    assert client.get("/").text == "<p>Screen</p>"
+    assert client.get("/assets/a.js").status_code == 200
+    assert client.get("/assets/../index.html").status_code == 404
+
+
 def test_what_does_not_exist_or_is_not_checked_cannot_be_decided(open_client):
     client = open_client()
     body = {"clause": "Exclusivity", "choice": "no_change"}
@@ -366,3 +379,12 @@ def test_pieces_spell_the_paragraph_and_name_their_places():
 def test_a_missing_model_is_explained(tmp_path):
     with pytest.raises(ModelUnavailableError, match="MERIDIAN_CLAUSE_MODEL"):
         load_clause_model(tmp_path, 1)
+
+
+def test_the_types_of_the_screen_match_the_api():
+    spec = importlib.util.spec_from_file_location("types", "scripts/export_contract_types.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    # run `make contracts-types` after a change of the models
+    assert module.OUTPUT_PATH.read_text(encoding="utf-8") == module.render_types()
