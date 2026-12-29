@@ -1,0 +1,27 @@
+# Contract review: the clause types that are checked, the playbook, and the limits of an upload.
+version: 1
+
+# The clause model knows 41 types. It is asked about these, because each has a position in the
+# playbook. Every other type is shown as not checked, never as not found.
+clauses:
+  - "Governing Law"
+  - "Renewal Term"
+  - "Notice Period To Terminate Renewal"
+  - "Termination For Convenience"
+  - "Anti-Assignment"
+  - "Cap On Liability"
+  - "Audit Rights"
+  - "Insurance"
+playbook: "playbook.yaml"
+
+# processor threads of the clause model
+model_threads: 8
+
+limits:
+  upload_megabytes: 20
+  # the longest of the 82 validation contracts of CUAD has 338,000 characters
+  characters: 600000
+  pdf_pages: 400
+
+# the server has no login, so it answers only on this computer
+allowed_hosts: ["localhost", "127.0.0.1"]

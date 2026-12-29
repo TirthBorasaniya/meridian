@@ -47,6 +47,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# runs the clause model of the contract review; without it, a contract is only shown
+contracts = [
+    "llama-cpp-python==0.3.38",
+]
 dev = [
     "detect-secrets==1.5.0",
     "fakeredis==2.40.0",
@@ -73,8 +77,15 @@ name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
+# prebuilt processor packages; the package index has the source only
+[[tool.uv.index]]
+name = "llama-cpp-python-cpu"
+url = "https://abetlen.github.io/llama-cpp-python/whl/cpu"
+explicit = true
+
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+llama-cpp-python = { index = "llama-cpp-python-cpu" }
 
 [tool.ruff]
 line-length = 100

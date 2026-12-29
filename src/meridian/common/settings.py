@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     # an empty REDIS_URL selects in-process caches
     redis_url: str = Field(default="", alias="REDIS_URL")
 
+    # ============= Contracts =============
+    # folder of the released clause model; without it a contract is shown and nothing is checked
+    clause_model_dir: str = Field(default="models/clause-model", alias="MERIDIAN_CLAUSE_MODEL")
+    contracts_dir: str = Field(default="data/contracts", alias="MERIDIAN_CONTRACTS_DIR")
+
     # ============= Hub repositories =============
     hf_index_repo: str = Field(default="", alias="HF_INDEX_REPO")
     hf_model_repo: str = Field(default="", alias="HF_MODEL_REPO")

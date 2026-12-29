@@ -555,6 +555,31 @@ class SchedulerConfig(VersionedConfig):
     deadline_minutes: float = Field(gt=0)
 
 
+# ============= Contracts =============
+
+
+class ContractLimitsConfig(BaseModel):
+    """What an uploaded contract may hold."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    upload_megabytes: int = Field(gt=0)
+    characters: int = Field(gt=0)
+    pdf_pages: int = Field(gt=0)
+
+
+class ContractsConfig(VersionedConfig):
+    """configs/contracts.yaml."""
+
+    # clause types that the model is asked about, in the order of the screen
+    clauses: list[str] = Field(min_length=1)
+    playbook: str
+    model_threads: int = Field(gt=0)
+    limits: ContractLimitsConfig
+    # names under which the server answers; every other Host header is refused
+    allowed_hosts: list[str] = Field(min_length=1)
+
+
 # ============= Cached accessors =============
 
 
@@ -608,6 +633,12 @@ def get_scheduler_config() -> SchedulerConfig:
     return load_config(SchedulerConfig, config_dir() / "scheduler.yaml")
 
 
+@cache
+def get_contracts_config() -> ContractsConfig:
+    """Return configs/contracts.yaml."""
+    return load_config(ContractsConfig, config_dir() / "contracts.yaml")
+
+
 def clear_config_caches() -> None:
     """Clear every cached config accessor, so tests can swap config files."""
     for accessor in (
@@ -619,5 +650,6 @@ def clear_config_caches() -> None:
         get_agent_config,
         get_serving_config,
         get_release_config,
+        get_contracts_config,
     ):
         accessor.cache_clear()
