@@ -6,8 +6,9 @@ a list can also be restarted by an override.
 """
 
 import re
-import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
+
+from meridian.contracts.xml_tree import Element
 
 # ============= Constants =============
 
@@ -23,11 +24,11 @@ ROMAN_LIST = (
 # ============= XML helpers =============
 
 
-def child_value(element: ET.Element | None, path: str) -> str | None:
+def child_value(element: Element | None, path: str) -> str | None:
     """Return the `w:val` of a descendant, given as names separated by slashes."""
     if element is None:
         return None
-    found = element.find("/".join(f"{W}{name}" for name in path.split("/")))
+    found = element.find(*(f"{W}{name}" for name in path.split("/")))
     return None if found is None else found.get(f"{W}val")
 
 
@@ -86,7 +87,7 @@ class Level:
     style_id: str | None = None
 
     @classmethod
-    def from_xml(cls, element: ET.Element) -> "Level":
+    def from_xml(cls, element: Element) -> "Level":
         """Read a `w:lvl` element."""
         restart = child_value(element, "lvlRestart")
         return cls(
@@ -127,11 +128,11 @@ class ParagraphNumber:
 class WordNumbers:
     """Counts the numbered paragraphs of one document; call `number_of` once per paragraph."""
 
-    def __init__(self, numbering: ET.Element | None, styles: ET.Element | None) -> None:
-        self._style_dict: dict[str, ET.Element] = {}
+    def __init__(self, numbering: Element | None, styles: Element | None) -> None:
+        self._style_dict: dict[str, Element] = {}
         self._default_style: str | None = None
         for style in styles.iter(f"{W}style") if styles is not None else ():
-            style_id = style.get(f"{W}styleId", "")
+            style_id = style.get(f"{W}styleId") or ""
             self._style_dict[style_id] = style
             if style.get(f"{W}type") == "paragraph" and style.get(f"{W}default") in ("1", "true"):
                 self._default_style = style_id
@@ -143,28 +144,31 @@ class WordNumbers:
         self._count_dict: dict[str, list[int | None]] = {}
         self._restarted_set: set[tuple[str, int]] = set()
 
-    def _read_lists(self, numbering: ET.Element) -> None:
+    def _read_lists(self, numbering: Element) -> None:
         """Read the list definitions and the lists that use them."""
         for abstract in numbering.iter(f"{W}abstractNum"):
-            abstract_id = abstract.get(f"{W}abstractNumId", "")
+            abstract_id = abstract.get(f"{W}abstractNumId") or ""
             self._abstract_dict[abstract_id] = {
-                int(level.get(f"{W}ilvl", "0")): Level.from_xml(level)
-                for level in abstract.findall(f"{W}lvl")
+                int(level.get(f"{W}ilvl") or 0): Level.from_xml(level)
+                for level in abstract
+                if level.tag == f"{W}lvl"
             }
             link = child_value(abstract, "numStyleLink")
             if link:
                 self._link_dict[abstract_id] = link
         for item in numbering.iter(f"{W}num"):
             numbered = NumberedList(child_value(item, "abstractNumId") or "")
-            for override in item.findall(f"{W}lvlOverride"):
-                level = int(override.get(f"{W}ilvl", "0"))
+            for override in item:
+                if override.tag != f"{W}lvlOverride":
+                    continue
+                level = int(override.get(f"{W}ilvl") or 0)
                 start = child_value(override, "startOverride")
                 if start is not None:
                     numbered.start_dict[level] = int(start)
                 definition = override.find(f"{W}lvl")
                 if definition is not None:
                     numbered.level_dict[level] = Level.from_xml(definition)
-            self._list_dict[item.get(f"{W}numId", "")] = numbered
+            self._list_dict[item.get(f"{W}numId") or ""] = numbered
 
     def _abstract_of(self, numbered: NumberedList) -> str:
         """Return the list definition, following one that is kept in a numbering style."""
@@ -173,7 +177,7 @@ class WordNumbers:
         linked = self._list_dict.get(linked_id or "")
         return linked.abstract_id if linked is not None else numbered.abstract_id
 
-    def _list_and_level(self, properties: ET.Element | None) -> tuple[str | None, int | None, str]:
+    def _list_and_level(self, properties: Element | None) -> tuple[str | None, int | None, str]:
         """Return the list, the level if one is stated, and the style that names the list."""
         number_id = child_value(properties, "numPr/numId")
         level = child_value(properties, "numPr/ilvl")
@@ -190,13 +194,13 @@ class WordNumbers:
             style_id = child_value(style, "basedOn")
         return number_id, None if level is None else int(level), list_style
 
-    def number_of(self, properties: ET.Element | None) -> ParagraphNumber | None:
+    def number_of(self, properties: Element | None) -> ParagraphNumber | None:
         """
         Count a paragraph and return its number.
 
         Parameters
         ----------
-        properties : ET.Element or None
+        properties : Element or None
             The `w:pPr` element of the paragraph.
 
         Returns

@@ -205,12 +205,11 @@ def test_files_that_cannot_be_read_say_why(data, reason):
         read(data)
 
 
-def test_a_document_type_is_refused_before_it_is_parsed(monkeypatch):
+def test_a_document_type_is_refused():
     bomb = '<!DOCTYPE x [<!ENTITY a "aaaa">]><w:document/>'
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr("word/document.xml", bomb)
-    monkeypatch.setattr("meridian.contracts.word.ET.fromstring", lambda data: pytest.fail("parsed"))
     with pytest.raises(UnreadableError, match="damaged"):
         read(buffer.getvalue())
 

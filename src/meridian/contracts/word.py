@@ -8,11 +8,11 @@ and text boxes are left out and reported, because a reviewer has to know what wa
 import io
 import posixpath
 import re
-import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 from collections import Counter
 from collections.abc import Iterator
+from dataclasses import dataclass
 
 from meridian.contracts.document import (
     PARAGRAPH_BREAK,
@@ -22,6 +22,7 @@ from meridian.contracts.document import (
     plain_spaces,
 )
 from meridian.contracts.word_numbers import ParagraphNumber, W, WordNumbers
+from meridian.contracts.xml_tree import Element, XmlError, parse_xml
 
 # ============= Constants =============
 
@@ -70,26 +71,31 @@ class WordPackage:
             self._archive = zipfile.ZipFile(io.BytesIO(data))
         except (zipfile.BadZipFile, ValueError) as error:
             raise UnreadableError("This Word file is damaged.") from error
-        self.main = self._target("", "officeDocument") or "word/document.xml"
+        self.main = self.target("", "officeDocument") or "word/document.xml"
 
-    def _target(self, source: str, kind: str) -> str | None:
+    def target(self, source: str, kind: str) -> str | None:
         """Return the part that `source` names for a relationship type."""
         folder, name = posixpath.split(source)
         relations = self.part(posixpath.join(folder, "_rels", f"{name}.rels"))
         for item in relations.iter(RELATIONSHIP) if relations is not None else ():
-            if item.get("Type", "").endswith(f"/{kind}") and item.get("TargetMode") != "External":
-                target = item.get("Target", "")
+            o_inside = item.get("TargetMode") != "External"
+            if (item.get("Type") or "").endswith(f"/{kind}") and o_inside:
+                target = item.get("Target") or ""
                 joined = target if target.startswith("/") else posixpath.join(folder, target)
                 return posixpath.normpath(joined).lstrip("/")
         return None
 
-    def related(self, kind: str) -> ET.Element | None:
+    def related(self, kind: str) -> Element | None:
         """Return a part that the main document uses, such as `numbering`."""
-        target = self._target(self.main, kind)
+        target = self.target(self.main, kind)
         return None if target is None else self.part(target)
 
-    def part(self, name: str) -> ET.Element | None:
-        """Return the root of a part, or None when the file does not have it."""
+    def names(self) -> list[str]:
+        """Return the names of all parts."""
+        return self._archive.namelist()
+
+    def read(self, name: str) -> bytes | None:
+        """Return the bytes of a part, or None when the file does not have it."""
         try:
             with self._archive.open(name) as handle:
                 data = handle.read(MAX_PART_BYTES + 1)
@@ -99,56 +105,84 @@ class WordPackage:
             raise UnreadableError("This Word file is damaged or has a password.") from error
         if len(data) > MAX_PART_BYTES:
             raise UnreadableError("This Word file is too large to read.")
-        # Word never writes a document type, and entities in one could blow up the text
-        if b"<!DOCTYPE" in data:
-            raise UnreadableError("This Word file is damaged.")
+        return data
+
+    def part(self, name: str) -> Element | None:
+        """Return the root of a part, or None when the file does not have it."""
+        data = self.read(name)
         try:
-            return ET.fromstring(data)
-        except ET.ParseError as error:
+            return None if data is None else parse_xml(data)
+        except XmlError as error:
             raise UnreadableError("This Word file is damaged.") from error
 
 
 # ============= Text =============
 
 
-def is_hidden(run: ET.Element) -> bool:
+@dataclass(frozen=True, slots=True)
+class Fragment:
+    """Text that one element of a run holds; a tab or a line break holds one character."""
+
+    text: str
+    run: Element
+    element: Element
+    # Word computes the text of a field anew, so a change in it would not last
+    o_field: bool
+
+
+def is_hidden(run: Element) -> bool:
     """Return whether a run is formatted as hidden text."""
-    mark = run.find(f"{W}rPr/{W}vanish")
+    mark = run.find(f"{W}rPr", f"{W}vanish")
     return mark is not None and mark.get(f"{W}val", "1") not in OFF_SET
 
 
 class WordText:
-    """Collects the text of paragraphs and counts what is left out."""
+    """
+    Collects the text of paragraphs and counts what is left out.
 
-    def __init__(self) -> None:
+    Parameters
+    ----------
+    undone_set : frozenset of str
+        Ids of tracked changes that are read as if they were rejected.
+    """
+
+    def __init__(self, undone_set: frozenset[str] = frozenset()) -> None:
         self.counter: Counter[str] = Counter()
+        self._undone_set = undone_set
+        self._field_depth = 0
 
-    def of(self, element: ET.Element) -> str:
+    def of(self, element: Element, o_field: bool = False) -> list[Fragment]:
         """Return the text of a paragraph or of anything in it that holds runs."""
-        text = ""
+        fragment_list: list[Fragment] = []
         for child in element:
+            o_undone = child.get(f"{W}id") in self._undone_set
             if child.tag == f"{W}r":
-                text += self._run(child)
-            elif child.tag in REMOVED_SET:
+                fragment_list += self._run(child, o_field)
+            elif child.tag in REMOVED_SET and not o_undone:
                 self.counter["changes"] += 1
-            elif child.tag in CONTAINER_SET:
+            elif child.tag in ADDED_SET and o_undone:
+                continue
+            elif child.tag in CONTAINER_SET | REMOVED_SET:
                 self.counter["changes"] += child.tag in ADDED_SET
-                text += self.of(child)
-        return text
+                fragment_list += self.of(child, o_field or child.tag == f"{W}fldSimple")
+        return fragment_list
 
-    def _run(self, run: ET.Element) -> str:
+    def _run(self, run: Element, o_field: bool) -> list[Fragment]:
         """Return the text of a run."""
-        text = ""
+        text_list: list[tuple[str, Element]] = []
         for child in run:
             match child.tag.removeprefix(W):
-                case "t":
-                    text += child.text or ""
+                case "t" | "delText":
+                    text_list.append((child.text, child))
                 case "tab":
-                    text += "\t"
+                    text_list.append(("\t", child))
                 case "br" | "cr":
-                    text += "\n"
+                    text_list.append(("\n", child))
                 case "noBreakHyphen":
-                    text += "-"
+                    text_list.append(("-", child))
+                case "fldChar":
+                    step = {"begin": 1, "end": -1}.get(child.get(f"{W}fldCharType") or "", 0)
+                    self._field_depth = max(0, self._field_depth + step)
                 case "footnoteReference" | "endnoteReference":
                     self.counter["footnotes"] += 1
                 case "drawing" | "pict" | "object":
@@ -156,10 +190,13 @@ class WordText:
                 case _:
                     if child.tag == ALTERNATE_CONTENT:
                         self.counter["boxes"] += next(child.iter(f"{W}t"), None) is not None
-        if text.strip() and is_hidden(run):
+        if any(text.strip() for text, _ in text_list) and is_hidden(run):
             self.counter["hidden"] += 1
-            return ""
-        return text
+            return []
+        o_inside = o_field or self._field_depth > 0
+        return [
+            Fragment(plain_spaces(text), run, child, o_inside) for text, child in text_list if text
+        ]
 
     def notices(self) -> list[str]:
         """Return what a reviewer has to know about the text."""
@@ -175,7 +212,7 @@ class WordText:
         return notice_list
 
 
-def paragraphs_of(element: ET.Element) -> Iterator[ET.Element]:
+def paragraphs_of(element: Element) -> Iterator[Element]:
     """Yield the paragraphs of the body in order, through tables and content controls."""
     for child in element:
         if child.tag == f"{W}p":
@@ -262,9 +299,36 @@ class Sections:
 # ============= Reading =============
 
 
-def read_word(data: bytes) -> ContractDocument:
+@dataclass(frozen=True)
+class WordParagraph:
+    """A paragraph of the text with the elements that hold it; `start` is its first character."""
+
+    element: Element
+    fragment_list: list[Fragment]
+    start: int
+
+
+@dataclass(frozen=True)
+class WordFile:
+    """An open Word file: its parts, its text, and where in the main part the text stands."""
+
+    package: WordPackage
+    document: ContractDocument
+    # in the order of `document.paragraphs`
+    paragraph_list: list[WordParagraph]
+
+
+def open_word(data: bytes, undone_set: frozenset[str] = frozenset()) -> WordFile:
     """
-    Return the text of a `.docx` file.
+    Open a `.docx` file.
+
+    Parameters
+    ----------
+    data : bytes
+        The file.
+    undone_set : frozenset of str
+        Ids of tracked changes that are read as if they were rejected. All others are read as if
+        they were accepted.
 
     Raises
     ------
@@ -277,17 +341,23 @@ def read_word(data: bytes) -> ContractDocument:
     if body is None:
         raise UnreadableError("This file is not a Word document (.docx).")
     numbers = WordNumbers(package.related("numbering"), package.related("styles"))
-    collector, sections = WordText(), Sections()
+    collector, sections = WordText(undone_set), Sections()
     text = ""
     paragraph_list: list[Paragraph] = []
+    word_list: list[WordParagraph] = []
     for element in paragraphs_of(body):
-        content = plain_spaces(collector.of(element))
+        added = element.find(f"{W}pPr", f"{W}rPr", f"{W}ins")
+        if added is not None and added.get(f"{W}id") in undone_set:
+            continue
+        fragment_list = collector.of(element)
+        content = "".join(fragment.text for fragment in fragment_list)
         # Word counts an empty paragraph as well when it has a number
         number = numbers.number_of(element.find(f"{W}pPr"))
         if not content.strip():
             continue
         section, o_own = sections.name(content, number)
         text += PARAGRAPH_BREAK if text else ""
+        word_list.append(WordParagraph(element, fragment_list, len(text)))
         # the text keeps every character of the file, and the paragraph starts at its first word
         start = len(text) + len(content) - len(content.lstrip())
         text += content
@@ -302,6 +372,12 @@ def read_word(data: bytes) -> ContractDocument:
         )
     if not text:
         raise UnreadableError("This Word file has no text.")
-    return ContractDocument(
+    document = ContractDocument(
         kind="word", text=text, paragraphs=paragraph_list, notices=collector.notices()
     )
+    return WordFile(package, document, word_list)
+
+
+def read_word(data: bytes) -> ContractDocument:
+    """Return the text of a `.docx` file; raise `UnreadableError` when there is none."""
+    return open_word(data).document
