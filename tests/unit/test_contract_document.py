@@ -6,7 +6,7 @@ import zipfile
 
 import pytest
 
-from meridian.contracts.document import UnreadableError, line_blocks, read_contract
+from meridian.contracts.document import UnreadableError, join_lines, read_contract
 from meridian.contracts.word_numbers import format_number
 from tests.contract_files import MC_NS, level, numbered, paragraph, pdf_file, word_file
 
@@ -138,7 +138,8 @@ def test_a_pdf_keeps_the_page_of_every_paragraph():
     assert document.kind == "pdf"
     assert [item.page for item in document.paragraphs][-1] == 2
     assert document.where(document.text.index("Governing")) == "Page 2"
-    assert document.text[document.paragraphs[0].start :].startswith("Term. One year")
+    # the lines of a paragraph are joined, as in the text that the clause model learned from
+    assert document.text == "Term. One year from the start.\n\nGoverning law."
 
 
 def test_every_kind_of_space_becomes_a_plain_one_in_the_same_place():
@@ -152,11 +153,22 @@ def test_every_kind_of_space_becomes_a_plain_one_in_the_same_place():
 
 
 def test_lines_without_a_gap_are_one_paragraph():
-    text = "  Term.\nOne year. \n \t\n\nLaw.\n"
-    assert [text[start:end] for start, end in line_blocks(text)] == [
-        "Term.\nOne year.",
-        "Law.",
-    ]
+    document = read(pdf_file([["Term.", "One year.", "", "", "Law."]]))
+    assert [text for _, text in shown(document)] == ["Term. One year.", "Law."]
+
+
+@pytest.mark.parametrize(
+    ("block", "expected"),
+    [
+        ("  a  first \n   line\n", "a first line"),
+        ("the non-\ncompete", "the non-compete"),
+        ("a term -\none year", "a term - one year"),
+        ("a\u00a0b\0\ud800", "a b"),
+        (" \n \t\n", ""),
+    ],
+)
+def test_a_printed_line_end_is_no_line_end(block, expected):
+    assert join_lines(block) == expected
 
 
 def _broken_archive() -> bytes:

@@ -315,7 +315,8 @@ Decision: the contract review has its own server, which answers only on the loca
 holds the uploaded files and one SQLite file with the text, every answer of the model, and every
 decision. Findings, verdicts, and progress are computed from these. The reader counts the numbers of
 Word from the list rules and keeps them next to the text, so a quote holds only characters of the
-file.
+file. In a PDF it joins the lines of a paragraph, because the clause model has learned from whole
+paragraphs and breaks off at a line end.
 Alternatives: one server with the paper search (rejected: it loads three models and needs Qdrant);
 Postgres and an object store (not needed for one user on one computer; the store is one class, so it
 can be replaced); numbers inside of the text (rejected: a quote would then differ from the file);

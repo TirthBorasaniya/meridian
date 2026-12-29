@@ -7,7 +7,6 @@ the screen shows is cut from it. Paragraphs keep their range, their section numb
 import bisect
 import logging
 import threading
-from collections.abc import Iterator
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -87,28 +86,26 @@ class ContractDocument(BaseModel):
 # ============= PDF =============
 
 
-def line_blocks(text: str) -> Iterator[tuple[int, int]]:
-    """Yield the range of every group of lines that has no empty line in it."""
-    start: int | None = None
-    end = position = 0
-    for line in text.splitlines(keepends=True):
-        if line.strip():
-            if start is None:
-                start = position + len(line) - len(line.lstrip())
-            end = position + len(line.rstrip())
-        elif start is not None:
-            yield start, end
-            start = None
-        position += len(line)
-    if start is not None:
-        yield start, end
+def join_lines(block: str) -> str:
+    """
+    Return the lines of a printed paragraph as one text with single spaces.
+
+    A line end says only where the paper ended. The clause model has learned from whole paragraphs
+    and breaks off at a line end. A word that is cut at its hyphen keeps the hyphen.
+    """
+    # characters without a UTF-8 form cannot be stored or sent
+    clean = block.replace("\0", "").encode("utf-8", errors="ignore").decode("utf-8")
+    joined = ""
+    for line in clean.splitlines():
+        part = " ".join(line.split())
+        o_cut = joined[-1:] == "-" and joined[-2:-1].isalpha()
+        joined += part if not joined or o_cut else f" {part}" if part else ""
+    return joined
 
 
 def read_pdf(data: bytes, max_pages: int) -> ContractDocument:
     """
-    Return the text layer of a PDF.
-
-    A block of lines without an empty line between them is one paragraph.
+    Return the text layer of a PDF, with the paragraphs that the library sees on each page.
 
     Raises
     ------
@@ -127,7 +124,11 @@ def read_pdf(data: bytes, max_pages: int) -> ContractDocument:
                 raise UnreadableError("This PDF is protected with a password.")
             if pdf.page_count > max_pages:
                 raise UnreadableError(f"This PDF has more than {max_pages} pages.")
-            page_list = [page.get_text("text", flags=flags) for page in pdf]
+            page_list = [
+                # the last value of a block tells text from images
+                [block[4] for block in page.get_text("blocks", flags=flags) if block[6] == 0]
+                for page in pdf
+            ]
     except UnreadableError:
         raise
     except (RuntimeError, ValueError, pymupdf.mupdf.FzErrorBase) as error:
@@ -137,18 +138,12 @@ def read_pdf(data: bytes, max_pages: int) -> ContractDocument:
         ) from error
     text = ""
     paragraph_list: list[Paragraph] = []
-    for number, page_text in enumerate(page_list, start=1):
-        # characters without a UTF-8 form cannot be stored or sent
-        clean = page_text.replace("\0", "").encode("utf-8", errors="ignore").decode("utf-8")
-        clean = plain_spaces(clean).strip()
-        if not clean:
-            continue
-        text += PARAGRAPH_BREAK if text else ""
-        paragraph_list += [
-            Paragraph(start=len(text) + start, end=len(text) + end, page=number)
-            for start, end in line_blocks(clean)
-        ]
-        text += clean
+    for number, block_list in enumerate(page_list, start=1):
+        for content in filter(None, map(join_lines, block_list)):
+            text += PARAGRAPH_BREAK if text else ""
+            start = len(text)
+            text += content
+            paragraph_list.append(Paragraph(start=start, end=len(text), page=number))
     if not text:
         raise UnreadableError("This PDF has no text. It may be a scan.")
     return ContractDocument(kind="pdf", text=text, paragraphs=paragraph_list)
