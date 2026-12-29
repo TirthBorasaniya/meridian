@@ -15,16 +15,15 @@ import sys
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
+from statistics import NormalDist
 from typing import Literal
 
-import numpy as np
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from meridian.common.config import VersionedConfig, load_config
 from meridian.common.results import DIRTY_SUFFIX, git_sha, write_result
 from meridian.contracts.playbook import lengths_in, places_in
 from meridian.contracts.values import CANONICAL_DICT, Duration, without_parents_of
-from meridian.eval.paper_search import BootstrapConfig, interval, paper_weights
 from meridian.eval.qasper import DownloadConfig, fetch_archive
 
 logger = logging.getLogger(__name__)
@@ -71,7 +70,7 @@ class PlaybookEvalConfig(VersionedConfig):
     # the test contracts are not a choice
     split: Literal["train", "validation"]
     types: list[ValueTypeConfig]
-    bootstrap: BootstrapConfig
+    confidence: float = Field(gt=0.0, lt=1.0)
     output: str
 
 
@@ -82,7 +81,6 @@ class PlaybookEvalConfig(VersionedConfig):
 class MarkedClause:
     """The passages that people marked for one clause type, and the value they wrote down."""
 
-    group: int
     passage_list: tuple[str, ...]
     value: str
 
@@ -105,9 +103,9 @@ def _passages(cell: str) -> tuple[str, ...]:
 
 def read_marked_clauses(
     csv_path: Path, split_path: str | Path, split: str, type_list: list[ValueTypeConfig]
-) -> tuple[int, dict[str, list[MarkedClause]]]:
+) -> tuple[int, int, dict[str, list[MarkedClause]]]:
     """
-    Return the number of contracts and the marked clauses with a value, per clause type.
+    Return the number of contracts and of companies, and per clause type what people marked.
 
     Rows of other splits are dropped before anything in them is looked at.
     """
@@ -127,9 +125,8 @@ def read_marked_clauses(
         for item in type_list:
             passage_list, value = _passages(row[item.clause]), row[item.column].strip()
             if passage_list and value:
-                group = group_dict[_name_key(row["Filename"])]
-                clause_dict[item.clause].append(MarkedClause(group, passage_list, value))
-    return len(row_list), clause_dict
+                clause_dict[item.clause].append(MarkedClause(passage_list, value))
+    return len(row_list), len(set(group_dict.values())), clause_dict
 
 
 # ============= Values =============
@@ -188,21 +185,32 @@ def judge(reads: str, clause: MarkedClause) -> str | None:
 # ============= Evaluation =============
 
 
-def summarize(judged_list: list[tuple[int, str]], bootstrap: BootstrapConfig) -> dict:
-    """Return counts and rates with intervals; `judged_list` holds a group and an outcome each."""
-    counter = Counter(outcome for _, outcome in judged_list)
-    weight_matrix = paper_weights([str(group) for group, _ in judged_list], bootstrap)
+def share_with_interval(count: int, total: int, confidence: float) -> dict:
+    """
+    Return a share with its Wilson interval.
+
+    Resampling would give a share of 0 or 1 an interval without any width, although a few cases
+    cannot rule out rare mistakes.
+    """
+    z = NormalDist().inv_cdf((1.0 + confidence) / 2.0)
+    share, spread = count / total, z * z / total
+    center = (share + spread / 2.0) / (1.0 + spread)
+    half = z * ((share * (1.0 - share) + spread / 4.0) / total) ** 0.5 / (1.0 + spread)
     return {
-        "clauses": len(judged_list),
+        "count": count,
+        "value": share,
+        "low": max(0.0, center - half),
+        "high": min(1.0, center + half),
+    }
+
+
+def summarize(outcome_list: list[str], confidence: float) -> dict:
+    """Return how many clauses have each outcome, with shares and intervals."""
+    counter = Counter(outcome_list)
+    return {
+        "clauses": len(outcome_list),
         **{
-            outcome: {
-                "count": counter[outcome],
-                **interval(
-                    np.array([float(found == outcome) for _, found in judged_list]),
-                    weight_matrix,
-                    bootstrap.confidence,
-                ),
-            }
+            outcome: share_with_interval(counter[outcome], len(outcome_list), confidence)
             for outcome in OUTCOME_LIST
         },
     }
@@ -210,20 +218,18 @@ def summarize(judged_list: list[tuple[int, str]], bootstrap: BootstrapConfig) ->
 
 def run_playbook_eval(config: PlaybookEvalConfig, csv_path: Path) -> dict:
     """Return the metrics block."""
-    contract_count, clause_dict = read_marked_clauses(
+    contract_count, company_count, clause_dict = read_marked_clauses(
         csv_path, config.dataset.split_path, config.split, config.types
     )
     type_dict: dict[str, dict] = {}
-    all_list: list[tuple[int, str]] = []
+    all_list: list[str] = []
     for item in config.types:
-        outcome_list = [
-            (clause.group, judge(item.reads, clause)) for clause in clause_dict[item.clause]
-        ]
-        judged_list = [(group, outcome) for group, outcome in outcome_list if outcome is not None]
-        all_list += judged_list
+        found_list = [judge(item.reads, clause) for clause in clause_dict[item.clause]]
+        outcome_list = [outcome for outcome in found_list if outcome is not None]
+        all_list += outcome_list
         type_dict[item.clause] = {
-            **summarize(judged_list, config.bootstrap),
-            "without_one_plain_value": len(outcome_list) - len(judged_list),
+            **summarize(outcome_list, config.confidence),
+            "without_one_plain_value": len(found_list) - len(outcome_list),
         }
     return {
         "dataset": {
@@ -232,10 +238,11 @@ def run_playbook_eval(config: PlaybookEvalConfig, csv_path: Path) -> dict:
             "split": config.split,
             "file_sha256": config.dataset.file.sha256,
             "contracts": contract_count,
+            "companies": company_count,
         },
         "types": type_dict,
-        "all": summarize(all_list, config.bootstrap),
-        "bootstrap": config.bootstrap.model_dump(),
+        "all": summarize(all_list, config.confidence),
+        "confidence": config.confidence,
     }
 
 
@@ -258,8 +265,7 @@ def cli_eval(args) -> int:
             notes=(
                 "The passages are those that people marked, so this measures the rules of the "
                 "playbook check and not the clause model. A clause is left to a person when the "
-                "check reads no value or several. Intervals resample groups of contracts from one "
-                "company."
+                "check reads no value or several. Intervals are Wilson intervals over clauses."
             ),
         )
     )

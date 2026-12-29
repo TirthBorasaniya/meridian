@@ -217,8 +217,8 @@ def render_playbook_values(result: dict) -> str:
         )
 
     line_list = [
-        f"{dataset['name']}, {dataset['contracts']} {dataset['split']} contracts. Intervals are "
-        "95% and resample companies.",
+        f"{dataset['name']}, {dataset['contracts']} {dataset['split']} contracts from "
+        f"{dataset['companies']} companies. Intervals are 95% (Wilson).",
         "",
         "| Clause type and value | Clauses | Right | Left to a person | Wrong |",
         "|---|---|---|---|---|",

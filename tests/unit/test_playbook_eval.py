@@ -19,6 +19,7 @@ from meridian.eval.playbook_eval import (
     judge,
     read_marked_clauses,
     run_playbook_eval,
+    share_with_interval,
     written_length,
     written_places,
 )
@@ -68,11 +69,11 @@ def test_the_sealed_contracts_are_never_read(config, tmp_path):
             "SEALED_License.pdf": {LAW: "['the laws of Utah']", COLUMN: "Utah"},
         },
     )
-    count, clause_dict = read_marked_clauses(
+    contracts, companies, clause_dict = read_marked_clauses(
         path, config.dataset.split_path, "validation", config.types
     )
-    assert count == 2
-    assert clause_dict[LAW] == [MarkedClause(1, ("the laws of Ohio",), "Ohio")]
+    assert (contracts, companies) == (2, 2)
+    assert clause_dict[LAW] == [MarkedClause(("the laws of Ohio",), "Ohio")]
     with pytest.raises(ValidationError):
         PlaybookEvalConfig.model_validate({**config.model_dump(), "split": "test"})
 
@@ -128,7 +129,17 @@ def test_written_lengths(value, expected):
     ],
 )
 def test_a_clause_is_right_wrong_or_left_to_a_person(reads, passage, value, expected):
-    assert judge(reads, MarkedClause(1, (passage,), value)) == expected
+    assert judge(reads, MarkedClause((passage,), value)) == expected
+
+
+def test_no_mistake_in_a_few_clauses_is_no_proof():
+    share = share_with_interval(0, 118, 0.95)
+    assert (share["value"], share["low"]) == (0.0, 0.0)
+    assert share["high"] == pytest.approx(0.0315, abs=0.0005)
+    assert share_with_interval(20, 20, 0.95)["low"] == pytest.approx(0.839, abs=0.001)
+    # a textbook case: 10 of 50
+    middle = share_with_interval(10, 50, 0.95)
+    assert (middle["low"], middle["high"]) == pytest.approx((0.112, 0.330), abs=0.001)
 
 
 def test_the_result_counts_every_clause_and_renders(config, tmp_path):
@@ -140,7 +151,7 @@ def test_the_result_counts_every_clause_and_renders(config, tmp_path):
             "BETA_License.pdf": {LAW: "['the laws of Iowa']", COLUMN: "Utah"},
         },
     )
-    # every type needs at least one clause for its interval
+    # a type without a clause has no share
     config = config.model_copy(update={"types": config.types[:1]})
     metrics = run_playbook_eval(config, path)
     law = metrics["types"][LAW]
@@ -159,4 +170,4 @@ def test_the_result_counts_every_clause_and_renders(config, tmp_path):
         "environment": {"hardware": "h"},
     }
     table = module.render_playbook_values(result)
-    assert "| Governing law, the place | 2 | 1, 50.0% (0.0% to 100.0%) | 0, 0.0%" in table
+    assert "| Governing law, the place | 2 | 1, 50.0% (9.5% to 90.5%) | 0, 0.0%" in table

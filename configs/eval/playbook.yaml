@@ -22,10 +22,6 @@ types:
     column: "Notice Period To Terminate Renewal- Answer"
   - { clause: "Renewal Term", reads: "renewal term", column: "Renewal Term-Answer" }
 
-# intervals resample groups of contracts from one company
-bootstrap:
-  resamples: 5000
-  confidence: 0.95
-  seed: 20260101
+confidence: 0.95
 
 output: "playbook_values"
