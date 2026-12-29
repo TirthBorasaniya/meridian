@@ -8,6 +8,14 @@ W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 PACKAGE = "http://schemas.openxmlformats.org/package/2006/relationships"
 MC_NS = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+CONTENT_TYPES = (
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    '<Default Extension="rels" '
+    'ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    '<Default Extension="xml" ContentType="application/xml"/>'
+    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-'
+    'officedocument.wordprocessingml.document.main+xml"/></Types>'
+)
 
 
 def _relationships(target_dict: dict[str, str]) -> str:
@@ -56,23 +64,31 @@ NUMBERING = (
 
 
 def word_file(
-    body: str, numbering: str = NUMBERING, styles: str = "", main: str = "word/document.xml"
+    body: str,
+    numbering: str = NUMBERING,
+    styles: str = "",
+    main: str = "word/document.xml",
+    comments: str = "",
 ) -> bytes:
-    """Return a `.docx` file with the given body."""
+    """Return a `.docx` file with the given body; it has a comments part only if one is given."""
     folder, _slash, name = main.rpartition("/")
 
     def part(tag: str, content: str) -> str:
         return f'<w:{tag} xmlns:w="{W_NS}" xmlns:mc="{MC_NS}">{content}</w:{tag}>'
 
     part_dict = {
+        "[Content_Types].xml": CONTENT_TYPES,
         "_rels/.rels": _relationships({"officeDocument": main}),
         main: part("document", f"<w:body>{body}</w:body>"),
         f"{folder}/_rels/{name}.rels": _relationships(
             {"numbering": "numbering.xml", "styles": "styles.xml"}
+            | ({"comments": "comments.xml"} if comments else {})
         ),
         f"{folder}/numbering.xml": part("numbering", numbering),
         f"{folder}/styles.xml": part("styles", styles),
     }
+    if comments:
+        part_dict[f"{folder}/comments.xml"] = part("comments", comments)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for part_name, content in part_dict.items():

@@ -5,6 +5,7 @@ are not stored in the file, so they are counted and kept next to the text. Hidde
 and text boxes are left out and reported, because a reviewer has to know what was not checked.
 """
 
+import copy
 import io
 import posixpath
 import re
@@ -30,6 +31,8 @@ RELATIONSHIP = "{http://schemas.openxmlformats.org/package/2006/relationships}Re
 ALTERNATE_CONTENT = "{http://schemas.openxmlformats.org/markup-compatibility/2006}AlternateContent"
 # an entry can unpack to far more than the upload
 MAX_PART_BYTES = 40 * 2**20
+# date of a part that is new in the file, so that the same changes give the same bytes
+NEW_PART_DATE = (1980, 1, 1, 0, 0, 0)
 # elements that hold runs or paragraphs and do not change them
 CONTAINER_SET = {
     f"{W}{name}"
@@ -114,6 +117,19 @@ class WordPackage:
             return None if data is None else parse_xml(data)
         except XmlError as error:
             raise UnreadableError("This Word file is damaged.") from error
+
+    def with_parts(self, part_dict: dict[str, bytes]) -> bytes:
+        """Return the file with parts replaced or added; everything else stays as it is."""
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            for info in self._archive.infolist():
+                content = part_dict.get(info.filename, self.read(info.filename))
+                # writing changes the entry, and this package still has to be readable
+                archive.writestr(copy.copy(info), content or b"", info.compress_type)
+            for name in sorted(part_dict.keys() - set(self.names())):
+                info = zipfile.ZipInfo(name, NEW_PART_DATE)
+                archive.writestr(info, part_dict[name], zipfile.ZIP_DEFLATED)
+        return buffer.getvalue()
 
 
 # ============= Text =============

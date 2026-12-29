@@ -1,0 +1,121 @@
+"""Edits of a contract, and the words that differ between an old and a new text.
+
+A reviewer of the other side reads every struck word, so an edit is broken down to the words that
+change. Texts that have little in common are replaced as a whole, because a mix of old and new words
+is hard to read.
+"""
+
+import re
+from dataclasses import dataclass
+from difflib import SequenceMatcher
+from typing import Literal
+
+# ============= Constants =============
+
+TOKEN_PATTERN = re.compile(r"\w+|\s+|[^\w\s]")
+WORD_PATTERN = re.compile(r"\w")
+# fewer unchanged words between two changes are changed along with them
+MIN_KEPT_WORDS = 3
+# below this share of unchanged words, the whole text is replaced
+MIN_KEPT_SHARE = 0.4
+
+
+# ============= Types =============
+
+
+@dataclass(frozen=True)
+class Edit:
+    """
+    New text for a range of the contract.
+
+    With `o_paragraph`, the text becomes a new paragraph after the one that ends at `start`, and
+    nothing is replaced.
+    """
+
+    start: int
+    end: int
+    text: str
+    o_paragraph: bool = False
+
+
+@dataclass(frozen=True)
+class Hunk:
+    """Words that are replaced: a range of the old text and what stands there afterwards."""
+
+    start: int
+    end: int
+    text: str
+
+
+@dataclass(frozen=True)
+class Segment:
+    """A run of words that an edit keeps, deletes, or inserts."""
+
+    kind: Literal["kept", "deleted", "inserted"]
+    text: str
+
+
+# ============= Difference =============
+
+
+def _count_words(token_list: list[str]) -> int:
+    return sum(bool(WORD_PATTERN.match(token)) for token in token_list)
+
+
+def changed_words(old: str, new: str) -> list[Hunk]:
+    """Return the replaced words, with ranges of `old`, in their order."""
+    old_list, new_list = TOKEN_PATTERN.findall(old), TOKEN_PATTERN.findall(new)
+    matcher = SequenceMatcher(None, old_list, new_list, autojunk=False)
+    block_list = [
+        [first, last, new_first, new_last]
+        for kind, first, last, new_first, new_last in matcher.get_opcodes()
+        if kind != "equal"
+    ]
+    joined: list[list[int]] = []
+    for block in block_list:
+        if joined and _count_words(old_list[joined[-1][1] : block[0]]) < MIN_KEPT_WORDS:
+            joined[-1][1], joined[-1][3] = block[1], block[3]
+        else:
+            joined.append(block)
+    kept = _count_words(old_list) - sum(
+        _count_words(old_list[first:last]) for first, last, _, _ in joined
+    )
+    if kept < MIN_KEPT_SHARE * max(_count_words(old_list), _count_words(new_list)):
+        joined = [[0, len(old_list), 0, len(new_list)]] if old != new else []
+    for block in joined:
+        # "ninety (90)" is struck with its closing bracket
+        o_open = any(
+            "".join(token_list).count("(") > "".join(token_list).count(")")
+            for token_list in (old_list[block[0] : block[1]], new_list[block[2] : block[3]])
+        )
+        if (
+            o_open
+            and old_list[block[1] : block[1] + 1] == [")"] == new_list[block[3] : block[3] + 1]
+        ):
+            block[1] += 1
+            block[3] += 1
+    offset_list = [0]
+    for token in old_list:
+        offset_list.append(offset_list[-1] + len(token))
+    return [
+        Hunk(offset_list[first], offset_list[last], "".join(new_list[new_first:new_last]))
+        for first, last, new_first, new_last in joined
+    ]
+
+
+def segments_of(old: str, new: str) -> list[Segment]:
+    """Return the old text with its changes, as a reader of the Word file sees it."""
+    segment_list: list[Segment] = []
+    position = 0
+    for hunk in changed_words(old, new):
+        for kind, text in (
+            ("kept", old[position : hunk.start]),
+            ("deleted", old[hunk.start : hunk.end]),
+            ("inserted", hunk.text),
+        ):
+            if text:
+                segment_list.append(Segment(kind, text))  # type: ignore[arg-type]
+        position = hunk.end
+    if old[position:]:
+        segment_list.append(Segment("kept", old[position:]))
+    return segment_list

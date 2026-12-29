@@ -173,7 +173,8 @@ def test_a_printed_line_end_is_no_line_end(block, expected):
 
 def _broken_archive() -> bytes:
     data = bytearray(word_file(paragraph("Text " * 500)))
-    data[80:140] = b"\0" * 60
+    start = data.index(b"word/document.xml") + 40
+    data[start : start + 60] = b"\0" * 60
     return bytes(data)
 
 
