@@ -359,3 +359,48 @@ confidentiality clauses, for which this playbook has no position; they fit a lat
 text).
 Consequences: five of the eight types always say "You decide". The measurement uses passages that
 people marked, so it leaves out the mistakes of the clause model.
+
+## D-019: A suggestion changes a value or offers the approved wording, and a person accepts it
+Status: accepted (2026-12-29)
+Context: the other party reads every struck word, so an edit should strike no more than it has to. A
+suggestion that is wrong and looks finished does more harm than none. For most positions nobody has
+judged the passage when the suggestion is made (D-018).
+Decision: where a rule read one value outside of the standard, only the value changes, to the limit
+of the standard or to the first place on its list. It keeps the style of the contract, and the rule
+reads the new words again: they have to meet the standard. A place changes only within one country.
+Of several mentions, only those next to the word "law" change, because another one can be that of a
+court. Every other passage is offered the approved wording in its place, and the screen calls that an
+offer. A clause that was not found is suggested only where the playbook says so, behind the general
+terms. A clause that meets the standard, or a passage that the model is not sure of, gets no
+suggestion, and the reviewer can still write one. A wording says {we} and {they}. Both become the
+names of the parties, which are the two names that have most of the duties in the contract. The
+reviewer can correct them. Nothing is accepted by itself. An accepted suggestion comes back with the
+words that the screen showed, and the server refuses it when those are not the current ones. Two
+changes that touch the same words are refused.
+Alternatives: a language model that writes the edits (rejected for now: there is no test of its edits
+yet, and the text of a contract could steer it); the approved wording for every passage (rejected: it
+strikes words that nobody objects to); several places per clause type (left out: in the training
+contracts of CUAD, a value outside of the standard rarely stands in more than one passage).
+Consequences: the old value can stay in another sentence, so the screen says when the paragraph names
+it again and where else the clause stands. The wording of a judgment can be wrong for a contract, for
+example when it gives us a right that the wording gives to the supplier. Decisions from before this
+change that only asked for a change have no words and have to be made again.
+
+## D-020: The Word file keeps every byte that a change does not touch
+Status: accepted (2026-12-29)
+Context: the file goes back to the other party, who compares it with theirs. Drafts in a negotiation
+already hold tracked changes of both sides. Loading and saving a file with a library writes it anew.
+Decision: the writer cuts the runs of the changed words out of the original bytes and marks the old
+words as deleted and the new ones as inserted, down to single words. Everything else is copied. Words
+in a change of somebody else, in a link, or in a field are left alone, and the file gets a comment
+there with the new words. Each change has a comment with the name of its rule. The reason, the limits,
+and the notes stay out of the file, because the other party can read it. Before a file is given out,
+the writer rejects its own changes and compares the result with the original, and it compares the
+accepted text with the intended one. If either differs, there is no file. A file with a digital
+signature is refused.
+Alternatives: `python-docx` (it has no tracked changes); an office program in the background (rejected:
+it writes the whole file anew and is a large dependency); comments only (rejected: the other party
+could not accept a change).
+Consequences: rejecting all changes gives the original, which is measured on public contracts
+(`results/word_changes.json`). No test opens the file in Microsoft Word. The changes carry the name of
+the computer's user unless `configs/contracts.yaml` names another one, and the screen shows it.

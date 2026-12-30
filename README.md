@@ -5,8 +5,9 @@ Meridian finds passages in long documents and shows exactly where they stand. It
 - **Paper search** returns the passages of research papers that answer a question. It compares four
   ways to search: by keyword, by vector, by both combined, and by both combined and then reranked.
   An agent on top of it writes answers that cite the passages.
-- **Contract review** finds clauses in a Word or PDF contract, marks them in the text, and compares
-  them with a company's playbook. A reviewer decides on a screen. It runs on one computer, and the
+- **Contract review** finds clauses in a Word or PDF contract, marks them in the text, compares them
+  with a company's playbook, and suggests changes. A reviewer accepts, changes, or rejects each one,
+  and what was accepted becomes tracked changes in the Word file. It runs on one computer, and the
   contract does not leave it.
 
 No model wrote a question or judged a result in the numbers below. The agent has unit tests and no
@@ -65,6 +66,16 @@ finds the clauses. That model has its results in the
 [repository that trains it](https://github.com/TirthBorasaniya/llm-post-training-platform#clause-finder-1).
 They are not repeated here, because the whole path from an upload to a verdict is not measured yet.
 
+What a reviewer accepts is written into the Word file as tracked changes. Rejecting them has to give
+the original, and nothing else in the file may change. This is measured with random edits in public
+contracts.
+
+<!-- results:word_changes:start -->
+<!-- results:word_changes:end -->
+
+Where a change would touch one of somebody else, a link, or a field, the file gets a comment with the
+new words. The table measures how changes are written and not whether a suggestion is a good one.
+
 ## How the search comparison works
 
 - **Questions.** [QASPER](https://huggingface.co/datasets/allenai/qasper) holds questions that
@@ -98,8 +109,16 @@ The comparisons and the rule for the default method were written down before the
 4. **Playbook.** Code compares places and lengths of time with the positions in
    `configs/playbook.yaml`. It decides only when a passage names exactly one value. Everything else
    says "You decide" ([D-018](DECISIONS.md)).
-5. **Review.** The screen shows the contract next to its clauses. For each one, the reviewer records
-   whether it needs a change. A decision names the version of the playbook it was made under.
+5. **Suggested changes.** Where code read a value outside of the standard, only the value changes:
+   "ninety (90) days" becomes "sixty (60) days", in the style of the contract. For any other passage
+   the screen offers the approved wording, with the names that the contract uses for the parties. A
+   missing clause becomes a new paragraph where the playbook asks for one ([D-019](DECISIONS.md)).
+6. **Review.** The screen shows the contract next to its clauses. The reviewer accepts a suggestion,
+   writes other words, or keeps those of the contract. A decision names the version of the playbook it
+   was made under.
+7. **Word file.** The accepted changes are written into the uploaded file, each with a comment that
+   names the rule. Notes and limits stay out of it, because the file can go to the other party
+   ([D-020](DECISIONS.md)).
 
 Each clause type is in one of four states. "Not found" is a question to the reviewer, because the
 model misses clauses. The 33 types that nobody asks about are listed as "not checked"
@@ -178,7 +197,8 @@ flowchart LR
 ```mermaid
 flowchart LR
   U[Word or PDF] --> T[text with places<br/>and section numbers] --> M[clause model<br/>reads part by part]
-  M --> Q[quotes found<br/>word for word] --> C[playbook check] --> S[review screen] --> D[decision]
+  M --> Q[quotes found<br/>word for word] --> C[playbook check] --> E[suggested<br/>changes]
+  E --> S[review screen] --> D[decision] --> W[Word file with<br/>tracked changes]
   T --> S
   M -.->|every answer| DB[(SQLite)]
   D -.-> DB
@@ -190,6 +210,8 @@ flowchart LR
 | Clause model | 1.5B model in 4 bits, `llama.cpp`, its own prompt and threshold | `clause_model.py` |
 | Findings | Exact places, sure and unsure passages | `findings.py` |
 | Playbook | Lists of places and limits for lengths of time | `playbook.py`, `values.py`, `places.py` |
+| Suggested changes | Another value or the approved wording, names of the parties | `suggestions.py`, `parties.py`, `edits.py` |
+| Word file | Tracked changes and comments, undone as a check before a file is given | `word_changes.py`, `xml_tree.py` |
 | Storage | Files, answers, decisions; everything else is derived | `store.py`, `reading.py` |
 | API and screen | FastAPI, React and TypeScript | `app.py`, `service.py`, `review.py`, `web/` |
 
@@ -202,7 +224,7 @@ The code is in `src/meridian/contracts/`.
 | Search within a paper | Measured on people's questions, see [Results](#results) |
 | Search across the 199 papers | Runs. 30 questions with marked passages are being prepared, and no result exists |
 | Agent, API, page | Unit tests with stand-in models. No measured result |
-| Contract review | Runs from an upload to a decision, tried on three Word contracts of a public negotiation benchmark. The values that the rules read are measured, the whole path is not |
+| Contract review | Runs from an upload to a Word file with changes, tried on three Word contracts of a public negotiation benchmark. The values that the rules read and the tracked changes are measured. The whole path and the suggestions are not |
 | Serving measurements and semantic cache | Parked |
 | Daily ingestion, gates, rebuilds, releases | Parked |
 | Embedder training | Parked |
@@ -234,7 +256,10 @@ Contract review:
   measured.
 - Scans, old `.doc` files, and files with a password cannot be read.
 - There is no login. The server answers only on the computer it runs on.
-- It does not write the Word file with changes yet.
+- A change covers one passage per clause type. The screen names other places of the clause, and those
+  have to be changed in Word.
+- The names of the parties are read from the words of the contract, and the reviewer has to check them.
+- No test opens a file with changes in Microsoft Word. A PDF gets no file with changes.
 
 ## Design decisions
 
@@ -251,6 +276,8 @@ Contract review:
 - D-016: The contract review runs alone and stores only what cannot be derived.
 - D-017: A clause is found, unsure, not found, or not checked.
 - D-018: Code decides lists and lengths, and a person decides the rest.
+- D-019: A suggestion changes a value or offers the approved wording, and a person accepts it.
+- D-020: The Word file keeps every byte that a change does not touch.
 
 ## Repository layout
 
@@ -258,10 +285,10 @@ Contract review:
 src/meridian/
   ingest/      fetching, parsing, passages, index, manifest; parked: daily pipeline, gates, rebuilds
   retrieval/   the four search methods and the reranker
-  eval/        paper search comparison, metrics, span relevance; parked: experiments E3 to E6
+  eval/        paper search comparison, playbook values, tracked changes; parked: experiments E3 to E6
   agent/       graph, prompts, citations
   serving/     API, page, caches, rate limits
-  contracts/   contract review: upload, clause model, playbook, storage, API
+  contracts/   contract review: upload, clause model, playbook, suggested changes, Word file, API
   embedder/    parked: training pairs and fine-tuning
   release/     parked: index snapshots
   common/      settings, configs, model client, results files
@@ -280,4 +307,6 @@ docs/          architecture and ingestion runbook
 The code is under the MIT license. QASPER is by the Allen Institute for AI under CC BY 4.0 and is
 downloaded, not stored here. The arXiv papers keep the licenses of their authors, and their text is
 never committed. The clause types and the written values are from CUAD by The Atticus Project under
-CC BY 4.0. The repository holds only the split of its contracts.
+CC BY 4.0. The repository holds only the split of its contracts. The Word contracts for the tracked
+changes are from RedlineBench by `crosbylegal` on Hugging Face under CC BY 4.0. They are downloaded,
+not stored here.

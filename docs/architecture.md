@@ -51,10 +51,16 @@ no API key (DECISIONS.md D-016).
 2. **Reading**: one background thread asks the clause model about every checked type in every window,
    oldest contract first. Each answer is stored before the next question. After a stop, only open
    questions are asked. A contract that ends three readings in a row without an answer is given up.
-3. **Review** (`GET /v1/contracts/{id}`): findings, verdicts, and the marked text are derived from the
-   answers and the playbook on every request, so a changed playbook applies at once.
-4. **Decision** (`POST /v1/contracts/{id}/decisions`): stored with the model and the playbook that the
-   reviewer saw. Earlier decisions stay as history. After a change of either, the screen asks again.
+3. **Review** (`GET /v1/contracts/{id}`): findings, verdicts, suggested changes, and the marked text
+   are derived from the answers and the playbook on every request, so a changed playbook applies at
+   once.
+4. **Names** (`PUT /v1/contracts/{id}/parties`): what the contract calls the parties, when the guess is
+   wrong. An accepted wording keeps the place of a name open, so a corrected name reaches it.
+5. **Decision** (`POST /v1/contracts/{id}/decisions`): accept, change, or reject. It is stored with the
+   new words, their place, and the model and the playbook that the reviewer saw. Earlier decisions
+   stay as history. After a change of either, the screen asks again.
+6. **Word file** (`GET /v1/contracts/{id}/word`): the uploaded file with the changes that count, made
+   anew on every request. The same decisions give the same bytes (DECISIONS.md D-020).
 
 The screen in `web/` is built into `src/meridian/contracts/ui/`. Its types are written from the models
 of the API by `scripts/export_contract_types.py`, and a test compares them.
@@ -65,3 +71,5 @@ of the API by `scripts/export_contract_types.py`, and a test compares them.
 | Nothing leaves the computer | The security policy of the page forbids every other address |
 | A hostile file does no harm | Limits on size, pages, and unpacked parts; no document types in XML; text is never run as markup |
 | Text in a contract gives no orders | Only quotes that stand in the contract count, and verdicts come from code |
+| Nobody accepts words that they have not seen | An accepted suggestion comes back as it was shown, and the server compares it with the current one |
+| The other party learns nothing from the file | A comment names the rule; notes, reasons, and limits stay in the database |
