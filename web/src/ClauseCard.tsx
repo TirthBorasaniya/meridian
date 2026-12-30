@@ -1,16 +1,17 @@
 import { useState } from "react";
-import type { Choice, ReviewClause } from "./types";
-import { dateWords, OUTCOME_WORDS } from "./words";
+import { Decision, type OnDecide } from "./Decision";
+import type { ReviewClause } from "./types";
+import { OUTCOME_WORDS } from "./words";
 
 interface CardProps {
   clause: ReviewClause;
   selected: string | null;
   canDecide: boolean;
   onShow: (place: string) => void;
-  onDecide: (choice: Choice, note: string) => Promise<void>;
+  onDecide: OnDecide;
 }
 
-/** One clause type: the verdict, the passages, the position of the playbook, and the decision. */
+/** One clause type: the verdict, the passages, our position, the change, and the decision. */
 export function ClauseCard({ clause, selected, canDecide, onShow, onDecide }: CardProps) {
   const isSelected = clause.places.some((place) => place.id === selected);
   const headingId = `heading-${clause.clause.replaceAll(" ", "-")}`;
@@ -74,71 +75,5 @@ function Position({ clause }: { clause: ReviewClause }) {
         {copied ? "Copied" : "Copy wording"}
       </button>
     </details>
-  );
-}
-
-const CHOICES: [Choice, string][] = [
-  ["no_change", "No change needed"],
-  ["change", "Needs a change"],
-];
-
-function Decision({ clause, onDecide }: Pick<CardProps, "clause" | "onDecide">) {
-  const saved = clause.decision;
-  const [note, setNote] = useState(saved?.note ?? "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  const save = async (choice: Choice) => {
-    setBusy(true);
-    setError("");
-    try {
-      await onDecide(choice, note);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
-    }
-    setBusy(false);
-  };
-
-  return (
-    <fieldset className="decision" disabled={busy}>
-      <legend>Your decision</legend>
-      <div className="choices">
-        {CHOICES.map(([choice, words]) => (
-          <button
-            key={choice}
-            type="button"
-            aria-pressed={saved?.choice === choice && !saved.outdated}
-            onClick={() => save(choice)}
-          >
-            {words}
-          </button>
-        ))}
-      </div>
-      <textarea
-        aria-label={`Note about ${clause.title}`}
-        placeholder="Note"
-        rows={2}
-        maxLength={2000}
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-      />
-      {saved && note.trim() !== saved.note && (
-        <button type="button" className="save" onClick={() => save(saved.choice)}>
-          Save note
-        </button>
-      )}
-      {saved && (
-        <p className="saved">
-          {saved.outdated
-            ? `Decided on ${dateWords(saved.decided)}. The playbook or the model has changed since, so please decide again.`
-            : `Saved on ${dateWords(saved.decided)}.`}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="problem">
-          {error}
-        </p>
-      )}
-    </fieldset>
   );
 }

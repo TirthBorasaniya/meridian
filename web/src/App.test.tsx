@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { fakeServer, sampleList, sampleReview } from "./test/samples";
+import { DELAWARE, decidedReview, fakeServer, sampleList, sampleReview } from "./test/samples";
 import type { Review } from "./types";
 
 function open(review: Review = sampleReview(), more: Parameters<typeof fakeServer>[0] = {}) {
@@ -86,66 +86,190 @@ describe("the review", () => {
 });
 
 describe("decisions", () => {
-  it("saves a choice with its note", async () => {
-    const decided = sampleReview({ open: 3 });
-    const law = decided.clauses[0];
-    if (law) {
-      law.decision = {
-        choice: "change",
-        note: "Ask for Delaware.",
-        decided: "2026-12-29T19:00:00Z",
-        outdated: false,
-      };
-    }
+  const DECISIONS = "POST /v1/contracts/c1/decisions";
+  const sent = (requests: { method: string; body: unknown }[], method = "POST") =>
+    requests.filter((request) => request.method === method).map((request) => request.body);
+
+  it("shows what a suggestion strikes and what is new", async () => {
+    open();
+    const law = await card("Governing law");
+    expect(law).toHaveTextContent("Suggested change");
+    expect(within(law).getByText("Texas").tagName).toBe("DEL");
+    expect(within(law).getByText("Delaware").tagName).toBe("INS");
+    expect(law).toHaveTextContent("The clause also stands in Exhibit A.");
+  });
+
+  it("accepts a suggestion with the words that it showed", async () => {
     const { user, requests } = open(sampleReview(), {
-      "POST /v1/contracts/c1/decisions": () => [201, decided],
+      [DECISIONS]: () => [201, decidedReview({ edit: DELAWARE, note: "Fine." })],
     });
     const before = await card("Governing law");
-    await user.type(within(before).getByLabelText("Note about Governing law"), "Ask for Delaware.");
-    await user.click(within(before).getByRole("button", { name: "Needs a change" }));
+    await user.type(within(before).getByLabelText("Note about Governing law"), "Fine.");
+    await user.click(within(before).getByRole("button", { name: "Accept" }));
     const after = await card("Governing law");
     await waitFor(() => expect(after).toHaveTextContent(/Saved on/));
-    expect(within(after).getByRole("button", { name: "Needs a change" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(within(after).getByRole("button", { pressed: true })).toHaveTextContent("Accept");
+    expect(after).toHaveTextContent("Your change");
     expect(screen.getByText("1 of 4 decided")).toBeInTheDocument();
-    expect(requests.find((request) => request.method === "POST")?.body).toEqual({
+    expect(sent(requests)).toEqual([
+      { clause: "Governing Law", choice: "accept", note: "Fine.", text: DELAWARE.text },
+    ]);
+    // a later note leaves the accepted words as they are
+    await user.type(within(after).getByLabelText("Note about Governing law"), " Really.");
+    await user.click(within(after).getByRole("button", { name: "Save note" }));
+    expect(sent(requests)[1]).toEqual({
       clause: "Governing Law",
-      choice: "change",
-      note: "Ask for Delaware.",
+      choice: "accept",
+      note: "Fine. Really.",
+      text: DELAWARE.text,
     });
   });
 
-  it("keeps the note and says why when a decision is not saved", async () => {
+  it("rejects a suggestion and keeps the words of the contract", async () => {
+    const { user, requests } = open(sampleReview(), {
+      [DECISIONS]: () => [201, decidedReview({ choice: "reject" })],
+    });
+    await user.click(within(await card("Governing law")).getByRole("button", { name: "Reject" }));
+    const law = await card("Governing law");
+    expect(await within(law).findByRole("button", { pressed: true })).toHaveTextContent("Reject");
+    expect(sent(requests)[0]).toMatchObject({ choice: "reject", text: "" });
+  });
+
+  it("takes the reviewer's own words, from the suggestion or from the contract", async () => {
+    const { user, requests } = open(sampleReview(), {
+      [DECISIONS]: () => [201, sampleReview()],
+    });
+    const law = await card("Governing law");
+    await user.click(within(law).getByRole("button", { name: "Change" }));
+    const field = within(law).getByLabelText("New words for Governing law");
+    expect(field).toHaveValue(DELAWARE.text);
+    expect(field).toHaveFocus();
+    await user.type(field, " Always.");
+    await user.click(within(law).getByRole("button", { name: "Save change" }));
+    expect(sent(requests)[0]).toMatchObject({
+      choice: "change",
+      text: `${DELAWARE.text} Always.`,
+    });
+
+    // without a suggestion, the words of the contract are the start
+    const renewal = await card("Renewal");
+    await user.click(within(renewal).getByRole("button", { name: "Change" }));
+    const other = within(renewal).getByLabelText("New words for Renewal");
+    expect(other).toHaveValue("It renews every year");
+    await user.click(within(renewal).getByRole("button", { name: "Use our wording" }));
+    expect(other).toHaveValue("The approved wording.");
+    await user.clear(other);
+    expect(renewal).toHaveTextContent("the whole passage is deleted");
+    await user.click(within(renewal).getByRole("button", { name: "Cancel" }));
+    expect(within(renewal).queryByLabelText("New words for Renewal")).not.toBeInTheDocument();
+
+    // a clause that is not there can only be added
+    const insurance = await card("Insurance");
+    await user.click(within(insurance).getByRole("button", { name: "Add a clause" }));
+    expect(insurance).toHaveTextContent("New paragraph after Section 2");
+    expect(within(insurance).getByLabelText("New words for Insurance")).toHaveValue(
+      "Insurance. The approved wording.",
+    );
+  });
+
+  it("keeps the words and the note and says why when a decision is not saved", async () => {
     const { user } = open(sampleReview(), {
-      "POST /v1/contracts/c1/decisions": () => [409, { detail: "Not read to the end yet." }],
+      [DECISIONS]: () => [409, { detail: "This change overlaps the one for “Renewal”." }],
     });
     const law = await card("Governing law");
     await user.type(within(law).getByLabelText("Note about Governing law"), "Mine");
-    await user.click(within(law).getByRole("button", { name: "No change needed" }));
-    expect(await within(law).findByRole("alert")).toHaveTextContent("Not read to the end yet.");
+    await user.click(within(law).getByRole("button", { name: "Change" }));
+    await user.type(within(law).getByLabelText("New words for Governing law"), "!");
+    await user.click(within(law).getByRole("button", { name: "Save change" }));
+    expect(await within(law).findByRole("alert")).toHaveTextContent("overlaps");
+    expect(within(law).getByLabelText("New words for Governing law")).toHaveValue(
+      `${DELAWARE.text}!`,
+    );
     expect(within(law).getByLabelText("Note about Governing law")).toHaveValue("Mine");
   });
 
   it("asks again after the playbook changed", async () => {
+    open(decidedReview({ outdated: true, decided: "2026-12-01T10:00:00Z" }));
+    const law = await card("Governing law");
+    expect(law).toHaveTextContent("please decide again");
+    expect(within(law).queryByRole("button", { pressed: true })).not.toBeInTheDocument();
+  });
+
+  it("offers our wording without calling it a finding where a person has to judge", async () => {
     const review = sampleReview();
-    const law = review.clauses[0];
-    if (law) {
-      law.decision = {
-        choice: "no_change",
-        note: "",
-        decided: "2026-12-01T10:00:00Z",
-        outdated: true,
-      };
-    }
+    const renewal = review.clauses[1];
+    if (renewal) renewal.suggestion = { ...DELAWARE, text: "Ours." };
     open(review);
-    const shown = await card("Governing law");
-    expect(shown).toHaveTextContent("please decide again");
-    expect(within(shown).getByRole("button", { name: "No change needed" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
+    const shown = await card("Renewal");
+    expect(shown).toHaveTextContent("Our wording, if the passage does not meet our position");
+    expect(shown).not.toHaveTextContent("Suggested change");
+  });
+
+  it("waits for the names of the parties", async () => {
+    const review = sampleReview({ parties: { we: "", they: "", known: ["Acme"] } });
+    const law = review.clauses[0];
+    if (law) law.needs_names = true;
+    const { user, requests } = open(review, {
+      "PUT /v1/contracts/c1/parties": () => [200, sampleReview()],
+    });
+    expect(
+      within(await card("Governing law")).getByRole("button", { name: "Accept" }),
+    ).toBeDisabled();
+    expect(await card("Governing law")).toHaveTextContent("enter the names of the parties");
+    await user.type(screen.getByLabelText("We are"), "Customer");
+    await user.type(screen.getByLabelText("They are"), "Acme");
+    await user.click(screen.getByRole("button", { name: "Save names" }));
+    await waitFor(async () =>
+      expect(
+        within(await card("Governing law")).getByRole("button", { name: "Accept" }),
+      ).toBeEnabled(),
     );
+    expect(sent(requests, "PUT")).toEqual([{ we: "Customer", they: "Acme" }]);
+    expect(screen.queryByRole("button", { name: "Save names" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the Word file", () => {
+  const withFile = (change: Partial<Review["file"]>) => {
+    const review = sampleReview();
+    return { ...review, file: { ...review.file, ...change } };
+  };
+
+  it("is there as soon as a change is accepted", async () => {
+    const saved: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(`${this.download} from ${this.href}`);
+    });
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    const { user } = open(withFile({ changes: 2 }), {
+      "GET /v1/contracts/c1/word": () => [200, "bytes"],
+    });
+    expect(await screen.findByText(/under the name “Ana Reviewer”/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Word file with 2 changes" }));
+    await waitFor(() => expect(saved).toEqual(["msa (changes).docx from blob:x"]));
+  });
+
+  it("is not offered without a change", async () => {
+    open();
+    expect(
+      await screen.findByRole("button", { name: "Word file: no change accepted yet" }),
+    ).toBeDisabled();
+  });
+
+  it("says why there is none", async () => {
+    open(withFile({ changes: 1, problem: "A PDF cannot hold tracked changes." }));
+    expect(await screen.findByText("A PDF cannot hold tracked changes.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Word file/ })).not.toBeInTheDocument();
+  });
+
+  it("says why it could not be written", async () => {
+    const { user } = open(withFile({ changes: 1 }), {
+      "GET /v1/contracts/c1/word": () => [409, { detail: "The file has a digital signature." }],
+    });
+    await user.click(await screen.findByRole("button", { name: "Word file with 1 change" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("digital signature");
   });
 });
 
@@ -160,11 +284,13 @@ describe("reading", () => {
     const status = await screen.findByText(/about 2 minutes left/);
     expect(status).toHaveTextContent("Reading part 2 of 4, about 2 minutes left.");
     // nobody decides about a contract that is half read
-    expect(screen.queryByText("Your decision")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Accept" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("We are")).not.toBeInTheDocument();
     review = sampleReview();
     await vi.advanceTimersByTimeAsync(2000);
     expect(await screen.findByText("0 of 4 decided")).toBeInTheDocument();
-    expect(screen.getAllByText("Your decision")).toHaveLength(4);
+    expect(screen.getAllByText("Your decision")).toHaveLength(3);
+    expect(screen.getAllByText("Suggested change")).toHaveLength(1);
   });
 
   it("redraws a passage that becomes sure", async () => {

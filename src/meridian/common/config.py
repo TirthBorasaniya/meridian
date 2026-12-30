@@ -576,6 +576,8 @@ class ContractsConfig(VersionedConfig):
     playbook: str
     model_threads: int = Field(gt=0)
     limits: ContractLimitsConfig
+    # name on tracked changes and comments; empty for the name of the computer's user
+    change_author: str = ""
     # names under which the server answers; every other Host header is refused
     allowed_hosts: list[str] = Field(min_length=1)
 

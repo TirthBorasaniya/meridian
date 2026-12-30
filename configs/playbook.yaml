@@ -4,8 +4,24 @@
 #
 # `rule` lets the code decide. It handles lists of places and lengths of time, and it decides only
 # when the passage names exactly one value. A position without a rule is always left to a person.
-version: 1
+#
+# A `wording` can say {we} and {they}; both become the names that the contract uses. With
+# `add_if_missing`, the wording is proposed as a new paragraph when a contract has no such clause.
+version: 2
 name: "Sample playbook for buying software and services"
+
+# what contracts call each side; it tells which of the two names in a contract is ours
+names:
+  we: ["Customer", "Client", "Buyer", "Purchaser", "Licensee", "Subscriber"]
+  they:
+    - "Supplier"
+    - "Vendor"
+    - "Provider"
+    - "Service Provider"
+    - "Licensor"
+    - "Contractor"
+    - "Consultant"
+    - "Seller"
 
 positions:
   - clause: "Governing Law"
@@ -21,6 +37,7 @@ positions:
       This Agreement is governed by the laws of the State of Delaware, without regard to its
       conflict of laws rules.
     if_missing: "Add our wording. Without it, a court decides which law applies."
+    add_if_missing: true
 
   - clause: "Renewal Term"
     title: "Renewal"
@@ -58,8 +75,8 @@ positions:
     fallback: "Both parties may, and the supplier has to give at least 90 days' notice."
     unacceptable: "Only the supplier may end the contract without cause."
     wording: >-
-      Customer may terminate this Agreement for convenience at any time by giving thirty (30) days'
-      written notice. Supplier will refund prepaid fees for the time after termination.
+      {we} may terminate this Agreement for convenience at any time by giving thirty (30) days'
+      written notice. {they} will refund prepaid fees for the time after termination.
     if_missing: "Ask for our wording when the term is longer than 12 months."
 
   - clause: "Anti-Assignment"
@@ -72,6 +89,7 @@ positions:
       which may not be unreasonably withheld, except to an affiliate or to a successor to all or
       substantially all of its business.
     if_missing: "Add our wording. Without it, the supplier may be free to transfer the contract."
+    add_if_missing: true
 
   - clause: "Cap On Liability"
     title: "Liability cap"
@@ -92,8 +110,8 @@ positions:
     fallback: "An audit needs at least 10 business days' notice."
     unacceptable: "Audits without notice, or at our cost when nothing is found."
     wording: >-
-      Supplier may audit Customer's records about its use of the services at most once a year, during
-      business hours, at Supplier's cost, and with at least thirty (30) days' written notice.
+      {they} may audit {we}'s records about its use of the services at most once a year, during
+      business hours, at {they}'s cost, and with at least thirty (30) days' written notice.
     if_missing: "No change needed. Ask for a right to audit the supplier when it handles personal data."
 
   - clause: "Insurance"
@@ -102,6 +120,6 @@ positions:
     fallback: "The supplier confirms in writing that it keeps the cover that is usual in its business."
     unacceptable: "We have to insure risks of the supplier."
     wording: >-
-      During the term, Supplier will maintain commercial general liability insurance of at least
-      $1,000,000 per occurrence and will send Customer a certificate of insurance on request.
+      During the term, {they} will maintain commercial general liability insurance of at least
+      $1,000,000 per occurrence and will send {we} a certificate of insurance on request.
     if_missing: "Ask for our wording when the supplier works on our premises or handles our data."

@@ -23,5 +23,9 @@ limits:
   characters: 600000
   pdf_pages: 400
 
+# Name on the tracked changes and comments of a Word file. The other party sees it. Empty for the
+# name of the computer's user.
+change_author: ""
+
 # the server has no login, so it answers only on this computer
 allowed_hosts: ["localhost", "127.0.0.1"]

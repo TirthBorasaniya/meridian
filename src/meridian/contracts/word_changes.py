@@ -183,9 +183,23 @@ def _around_field(paragraph: Element, element: Element, o_start: bool) -> Elemen
     return element
 
 
+def _behind(word: WordFile, edit: Edit) -> WordParagraph:
+    """Return the paragraph behind which a new one goes."""
+    return paragraph_at(word, max(edit.end - 1, 0))
+
+
+def _o_in_table(paragraph: WordParagraph) -> bool:
+    element: Element | None = paragraph.element
+    while element is not None and element.tag != f"{W}tc":
+        element = element.parent
+    return element is not None
+
+
 def is_trackable(word: WordFile, edit: Edit) -> bool:
     """Return whether an edit can be written as a tracked change and not only as a comment."""
-    return edit.o_paragraph or all(_o_free(word, hunk) for hunk in _hunks(word, edit))
+    if edit.o_paragraph:
+        return not _o_in_table(_behind(word, edit))
+    return all(_o_free(word, hunk) for hunk in _hunks(word, edit))
 
 
 # ============= Writing =============
@@ -289,8 +303,9 @@ class _Writer:
         """Add an edit and return whether it became a tracked change."""
         edit = item.edit
         if not is_trackable(self._word, edit):
+            kind = "new paragraph" if edit.o_paragraph else "text"
             self._anchor(
-                f"{item.name}\nProposed text: {edit.text}",
+                f"{item.name}\nProposed {kind}: {edit.text}",
                 (edit.start, edit.end),
                 (max(edit.start, edit.end - 1), edit.end),
             )
@@ -306,9 +321,9 @@ class _Writer:
         return True
 
     def add_paragraph(self, item: NamedEdit) -> tuple[int, str]:
-        """Return the place and the XML of new paragraphs after the one that ends at the edit."""
+        """Return the place and the XML of new paragraphs."""
         p = self._prefix
-        paragraph = paragraph_at(self._word, max(item.edit.start - 1, 0))
+        paragraph = paragraph_at(self._word, item.edit.start)
         properties = paragraph.element.find(f"{W}pPr")
         kept = "".join(
             self._bytes(child) for child in properties or () if child.tag not in FOREIGN_TAG_SET
@@ -324,7 +339,7 @@ class _Writer:
                 f"{before if number == 0 else ''}{self._inserted(line, run)}"
                 f"{after if number == len(line_list) - 1 else ''}</{p}:p>"
             )
-        return paragraph.element.end, xml
+        return _behind(self._word, item.edit).element.end, xml
 
     def _new_words(self, hunk: Hunk, run: Element) -> str:
         """Return the new words of a change, inside of a comment that starts or ends with it."""
@@ -582,7 +597,7 @@ def changed_text(word: WordFile, edit_list: Sequence[Edit]) -> str:
     added_dict: dict[int, list[str]] = defaultdict(list)
     for edit in edit_list:
         if edit.o_paragraph:
-            added_dict[paragraph_at(word, max(edit.start - 1, 0)).start] += _lines(edit.text)
+            added_dict[_behind(word, edit).start] += _lines(edit.text)
             continue
         for hunk in _hunks(word, edit):
             hunk_dict[paragraph_at(word, hunk.start).start].append(hunk)
@@ -591,6 +606,16 @@ def changed_text(word: WordFile, edit_list: Sequence[Edit]) -> str:
         content = _content(paragraph, hunk_dict[paragraph.start])
         part_list += ([content] if content.strip() else []) + added_dict[paragraph.start]
     return PARAGRAPH_BREAK.join(part_list)
+
+
+def check_writable(word: WordFile) -> None:
+    """Raise `UnwritableError` when a file cannot take changes at all."""
+    if any(name.startswith(SIGNATURE_FOLDER) for name in word.package.names()):
+        raise UnwritableError(
+            "This Word file has a digital signature, and a change would break it."
+        )
+    data = word.package.read(word.package.main) or b""
+    _prefix_of(data, parse_xml(data))
 
 
 def write_changes(
@@ -617,15 +642,15 @@ def write_changes(
     UnwritableError
         If the file cannot take changes.
     RuntimeError
-        If undoing the changes does not give the original text. The file is then not returned.
+        If two edits overlap, or undoing the changes does not give the original text. The file is
+        then not returned.
     """
     word = open_word(data)
-    if any(name.startswith(SIGNATURE_FOLDER) for name in word.package.names()):
-        raise UnwritableError(
-            "This Word file has a digital signature, and a change would break it."
-        )
+    check_writable(word)
     writer = _Writer(word, author, moment)
     item_list = [replace(item, edit=_clean(item.edit)) for item in item_list]
+    if any(one.edit.overlaps(two.edit) for one, two in itertools.combinations(item_list, 2)):
+        raise RuntimeError("two edits of the Word file overlap")
     tracked_list: list[Edit] = []
     added_list: list[tuple[int, str]] = []
     changed_list = [
@@ -635,7 +660,7 @@ def write_changes(
         or item.edit.text != word.document.text[item.edit.start : item.edit.end]
     ]
     for item in changed_list:
-        if item.edit.o_paragraph:
+        if item.edit.o_paragraph and is_trackable(word, item.edit):
             added_list.append(writer.add_paragraph(item))
             tracked_list.append(item.edit)
         elif writer.replace(item):

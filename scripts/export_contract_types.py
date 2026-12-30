@@ -9,7 +9,7 @@ from pathlib import Path
 
 from pydantic.json_schema import models_json_schema
 
-from meridian.contracts.app import ContractList, DecisionRequest
+from meridian.contracts.app import ContractList, DecisionRequest, PartiesRequest
 from meridian.contracts.review import Review
 
 # ============= Constants =============
@@ -49,6 +49,7 @@ def render_types() -> str:
             (ContractList, "serialization"),
             (Review, "serialization"),
             (DecisionRequest, "validation"),
+            (PartiesRequest, "validation"),
         ]
     )
     part_list = [HEADER]

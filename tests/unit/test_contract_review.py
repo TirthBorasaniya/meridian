@@ -4,26 +4,28 @@ survives a kill, what the screen is told, and the API."""
 import importlib.util
 import subprocess
 import sys
-import time
 
 import pytest
-from fastapi.testclient import TestClient
 
-from meridian.common.config import ContractsConfig, load_config
-from meridian.contracts.app import create_app, file_name
+from meridian.contracts.app import file_name
 from meridian.contracts.clause_model import ModelUnavailableError, load_clause_model
 from meridian.contracts.document import Paragraph, read_contract
-from meridian.contracts.playbook import Playbook
 from meridian.contracts.reading import MAX_ATTEMPTS, ContractReader, read_clauses
 from meridian.contracts.review import cut_pieces
-from meridian.contracts.service import ContractService
 from meridian.contracts.store import ContractStore
-from tests.contract_fakes import RELEASE, FakeClauseModel, sentences_with
+from tests.contract_fakes import (
+    CLAUSE_LIST,
+    RELEASE,
+    RULE_DICT,
+    FakeClauseModel,
+    clause_of,
+    upload,
+    wait_for,
+)
 from tests.contract_files import numbered, paragraph, word_file
 
 pytestmark = pytest.mark.unit
 
-CLAUSE_LIST = ["Governing Law", "Renewal Term", "Notice Period To Terminate Renewal", "Insurance"]
 LAW = "This Agreement is governed by the laws of the State of Delaware."
 RENEWAL = "It renews for successive one (1) year terms unless notice is given 75 days before."
 FILLER = "".join(
@@ -32,73 +34,6 @@ FILLER = "".join(
 CONTRACT = word_file(
     numbered("Law", 0) + numbered(LAW, 1) + FILLER + numbered("Term", 0) + numbered(RENEWAL, 1)
 )
-RULE_DICT = {
-    "Governing Law": sentences_with("governed by"),
-    "Renewal Term": sentences_with("renews"),
-    "Notice Period To Terminate Renewal": sentences_with("notice"),
-}
-
-
-@pytest.fixture
-def config() -> ContractsConfig:
-    return ContractsConfig.model_validate(
-        {
-            "version": 1,
-            "clauses": CLAUSE_LIST,
-            "playbook": "playbook.yaml",
-            "model_threads": 1,
-            "limits": {"upload_megabytes": 1, "characters": 100_000, "pdf_pages": 10},
-            "allowed_hosts": ["localhost"],
-        }
-    )
-
-
-@pytest.fixture
-def playbook(repo_root) -> Playbook:
-    return load_config(Playbook, repo_root / "configs" / "playbook.yaml")
-
-
-@pytest.fixture
-def open_client(tmp_path, config, playbook):
-    """Return a function that starts the server with a model; every server is stopped again."""
-    open_list = []
-
-    def start(model=None, load_model=None, book=playbook) -> TestClient:
-        fake = model or FakeClauseModel(RULE_DICT)
-        service = ContractService(
-            config,
-            book,
-            ContractStore(tmp_path / "contracts"),
-            load_model or (lambda: fake),
-            list(RELEASE["questions"]),
-        )
-        client = TestClient(create_app(service), base_url="http://localhost")
-        client.__enter__()
-        open_list.append(client)
-        return client
-
-    yield start
-    for client in open_list:
-        client.__exit__(None, None, None)
-
-
-def upload(client: TestClient, data: bytes = CONTRACT, name: str = "msa.docx"):
-    return client.post("/v1/contracts", content=data, headers={"X-File-Name": name})
-
-
-def wait_for(client: TestClient, contract_id: str, progress: str = "done") -> dict:
-    """Return the review once the reading is as far as `progress`."""
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        review = client.get(f"/v1/contracts/{contract_id}").json()
-        if review["progress"] == progress:
-            return review
-        time.sleep(0.01)
-    raise AssertionError(f"the contract is {review['progress']}, not {progress}")
-
-
-def clause_of(review: dict, clause: str) -> dict:
-    return next(item for item in review["clauses"] if item["clause"] == clause)
 
 
 # ============= The whole path =============
@@ -106,7 +41,7 @@ def clause_of(review: dict, clause: str) -> dict:
 
 def test_an_upload_becomes_a_review_with_exact_citations(open_client):
     client = open_client()
-    summary = upload(client).json()
+    summary = upload(client, CONTRACT).json()
     assert summary["name"] == "msa.docx"
     review = wait_for(client, summary["id"])
     law = clause_of(review, "Governing Law")
@@ -131,7 +66,7 @@ def test_an_upload_becomes_a_review_with_exact_citations(open_client):
 
 def test_a_type_is_not_found_only_when_somebody_looked(open_client):
     client = open_client()
-    review = wait_for(client, upload(client).json()["id"])
+    review = wait_for(client, upload(client, CONTRACT).json()["id"])
     insurance = clause_of(review, "Insurance")
     assert (insurance["state"], insurance["outcome"]) == ("not_found", "confirm_missing")
     assert review["not_checked"] == ["Exclusivity"]
@@ -140,15 +75,18 @@ def test_a_type_is_not_found_only_when_somebody_looked(open_client):
 
 def test_a_decision_is_kept_with_what_the_reviewer_saw(open_client, playbook):
     client = open_client()
-    contract_id = upload(client).json()["id"]
+    contract_id = upload(client, CONTRACT).json()["id"]
     assert wait_for(client, contract_id)["open"] == 4
     url = f"/v1/contracts/{contract_id}/decisions"
-    client.post(url, json={"clause": "Insurance", "choice": "no_change"})
-    answer = client.post(url, json={"clause": "Insurance", "choice": "change", "note": " Ask. "})
+    client.post(url, json={"clause": "Insurance", "choice": "change", "text": "Insure it."})
+    answer = client.post(url, json={"clause": "Insurance", "choice": "reject", "note": " Fine. "})
     assert answer.status_code == 201
     assert answer.json()["open"] == 3
     decision = clause_of(answer.json(), "Insurance")["decision"]
-    assert (decision["choice"], decision["note"], decision["outdated"]) == ("change", "Ask.", False)
+    assert (decision["choice"], decision["note"], decision["outdated"]) == (
+        "reject", "Fine.", False,
+    )  # fmt: skip
+    assert decision["edit"] is None
     # a new playbook asks for a new decision and does not lose the old one
     changed = playbook.model_copy()
     changed._sha256 = "another"
@@ -178,7 +116,7 @@ def test_instructions_in_a_contract_change_nothing(open_client):
 def test_an_unsure_passage_is_shown_and_not_judged(open_client):
     rule_dict = {"Governing Law": lambda window: (f'["{LAW}"]' if LAW in window else "[]", 0.99)}
     client = open_client(FakeClauseModel(rule_dict))
-    law = clause_of(wait_for(client, upload(client).json()["id"]), "Governing Law")
+    law = clause_of(wait_for(client, upload(client, CONTRACT).json()["id"]), "Governing Law")
     assert (law["state"], law["outcome"]) == ("unsure", "you_decide")
     assert [(place["quote"], place["sure"]) for place in law["places"]] == [(LAW, False)]
 
@@ -188,19 +126,20 @@ def test_an_unsure_passage_is_shown_and_not_judged(open_client):
 
 def test_without_a_model_a_contract_is_shown_and_nothing_counts_as_checked(open_client, tmp_path):
     client = open_client(load_model=lambda: load_clause_model(tmp_path / "nothing", 1))
-    review = wait_for(client, upload(client).json()["id"], "not_checked")
+    review = wait_for(client, upload(client, CONTRACT).json()["id"], "not_checked")
     assert "No clause model is set up" in review["problem"]
     assert {item["state"] for item in review["clauses"]} == {"not_checked"}
     assert {item["outcome"] for item in review["clauses"]} == {"not_checked"}
     assert "No clause model" in client.get("/v1/contracts").json()["problem"]
-    body = {"clause": "Insurance", "choice": "no_change"}
+    body = {"clause": "Insurance", "choice": "reject"}
     assert client.post(f"/v1/contracts/{review['id']}/decisions", json=body).status_code == 409
+    assert {item["suggestion"] for item in review["clauses"]} == {None}
 
 
 def test_a_model_that_lacks_a_type_reads_nothing(open_client):
     release = {**RELEASE, "questions": {"Governing Law": "Details: x"}}
     client = open_client(FakeClauseModel({}, release))
-    review = wait_for(client, upload(client).json()["id"], "not_checked")
+    review = wait_for(client, upload(client, CONTRACT).json()["id"], "not_checked")
     assert "does not know Renewal Term" in review["problem"]
 
 
@@ -213,14 +152,14 @@ def test_a_failed_reading_is_reported_and_tried_again_after_an_upload(open_clien
         return []
 
     client = open_client(FakeClauseModel({**RULE_DICT, "Insurance": fail_once}))
-    contract_id = upload(client).json()["id"]
+    contract_id = upload(client, CONTRACT).json()["id"]
     review = wait_for(client, contract_id, "failed")
     assert "Upload the file again" in review["problem"]
     # what was read before the failure stays, and the rest is not called absent
     assert clause_of(review, "Governing Law")["state"] == "found"
     assert clause_of(review, "Insurance")["state"] == "not_checked"
     state["broken"] = False
-    assert upload(client).json()["id"] == contract_id
+    assert upload(client, CONTRACT).json()["id"] == contract_id
     assert clause_of(wait_for(client, contract_id), "Insurance")["state"] == "not_found"
 
 
@@ -248,8 +187,7 @@ KILLED_SCRIPT = """
 import sys, time
 from meridian.contracts.reading import read_clauses
 from meridian.contracts.store import ContractStore
-from tests.contract_fakes import FakeClauseModel
-from tests.unit.test_contract_review import CLAUSE_LIST, RULE_DICT
+from tests.contract_fakes import CLAUSE_LIST, RULE_DICT, FakeClauseModel
 store, model = ContractStore(sys.argv[1]), FakeClauseModel(RULE_DICT)
 answer = model.answer
 def slow_answer(prompt, stop):
@@ -335,10 +273,13 @@ def test_the_screen_is_served_as_soon_as_it_is_built(open_client, tmp_path, monk
 
 def test_what_does_not_exist_or_is_not_checked_cannot_be_decided(open_client):
     client = open_client()
-    body = {"clause": "Exclusivity", "choice": "no_change"}
+    body = {"clause": "Exclusivity", "choice": "reject"}
     assert client.get("/v1/contracts/none").status_code == 404
+    assert client.get("/v1/contracts/none/word").status_code == 404
     assert client.post("/v1/contracts/none/decisions", json=body).status_code == 404
-    contract_id = upload(client).json()["id"]
+    names = {"we": "Customer", "they": "Supplier"}
+    assert client.put("/v1/contracts/none/parties", json=names).status_code == 404
+    contract_id = upload(client, CONTRACT).json()["id"]
     wait_for(client, contract_id)
     assert client.post(f"/v1/contracts/{contract_id}/decisions", json=body).status_code == 409
 

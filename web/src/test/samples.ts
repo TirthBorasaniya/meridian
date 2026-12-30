@@ -1,4 +1,4 @@
-import type { ContractList, Review, ReviewClause } from "../types";
+import type { ContractList, Review, ReviewClause, ReviewDecision, ReviewEdit } from "../types";
 
 function clause(value: Partial<ReviewClause> & Pick<ReviewClause, "clause">): ReviewClause {
   return {
@@ -12,6 +12,10 @@ function clause(value: Partial<ReviewClause> & Pick<ReviewClause, "clause">): Re
     unacceptable: "What we refuse.",
     wording: "The approved wording.",
     if_missing: "Add our wording.",
+    change_where: value.places?.[0]?.where ?? "New paragraph after Section 2",
+    old: value.places?.[0]?.quote ?? "",
+    suggestion: null,
+    needs_names: false,
     decision: null,
     ...value,
   };
@@ -19,6 +23,36 @@ function clause(value: Partial<ReviewClause> & Pick<ReviewClause, "clause">): Re
 
 const LAW = "The laws of the State of Texas apply.";
 const RENEWAL = "It renews every year";
+
+/** The suggestion for the governing law. */
+export const DELAWARE: ReviewEdit = {
+  where: "Section 1.1",
+  text: "The laws of the State of Delaware apply.",
+  segments: [
+    { kind: "kept", text: "The laws of the State of " },
+    { kind: "deleted", text: "Texas" },
+    { kind: "inserted", text: "Delaware" },
+    { kind: "kept", text: " apply." },
+  ],
+  hints: ["The clause also stands in Exhibit A."],
+};
+
+/** The sample with a decision about the governing law. */
+export function decidedReview(decision: Partial<ReviewDecision>): Review {
+  const review = sampleReview({ open: 3 });
+  const law = review.clauses[0];
+  if (law) {
+    law.decision = {
+      choice: "accept",
+      note: "",
+      decided: "2026-12-29T19:00:00Z",
+      outdated: false,
+      edit: null,
+      ...decision,
+    };
+  }
+  return review;
+}
 
 export function sampleReview(change: Partial<Review> = {}): Review {
   return {
@@ -58,6 +92,7 @@ export function sampleReview(change: Partial<Review> = {}): Review {
         outcome: "fallback",
         reason: "Texas is on the fallback list (any US state).",
         places: [{ id: "0-20", quote: LAW, where: "Section 1.1", sure: true }],
+        suggestion: DELAWARE,
       }),
       clause({
         clause: "Renewal Term",
@@ -84,6 +119,8 @@ export function sampleReview(change: Partial<Review> = {}): Review {
         reason: "The model found no such clause. Check that it is missing.",
       }),
     ],
+    parties: { we: "Customer", they: "Acme", known: ["Acme", "Customer", "Agent"] },
+    file: { name: "msa (changes).docx", changes: 0, author: "Ana Reviewer", problem: "" },
     not_checked: ["Exclusivity", "Non-Compete"],
     playbook: "Sample playbook",
     playbook_version: 3,

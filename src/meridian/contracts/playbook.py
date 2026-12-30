@@ -20,6 +20,7 @@ from meridian.contracts.values import Duration, read_lengths, read_places, witho
 # ============= Constants =============
 
 LENGTH_PATTERN = re.compile(r"(\d+) (day|week|month|year)s?")
+BRACE_PATTERN = re.compile(r"\{(we|they)\}|[{}]")
 
 # ============= Playbook file =============
 
@@ -69,6 +70,15 @@ class LengthRule(BaseModel):
         return self
 
 
+class SideNames(BaseModel):
+    """Words that contracts use for each side, such as "Customer" and "Supplier"."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    we: list[str] = Field(min_length=1)
+    they: list[str] = Field(min_length=1)
+
+
 class Position(BaseModel):
     """What the company accepts for one clause type."""
 
@@ -79,17 +89,26 @@ class Position(BaseModel):
     standard: str
     fallback: str
     unacceptable: str
-    # approved wording to propose
+    # approved wording to propose; {we} and {they} stand for the names in the contract
     wording: str
-    # what to do when the contract has no such clause
+    # what to do when the contract has no such clause, and whether to propose the wording then
     if_missing: str
+    add_if_missing: bool = False
     rule: Annotated[PlaceRule | LengthRule, Field(discriminator="kind")] | None = None
+
+    @field_validator("wording")
+    @classmethod
+    def _known_names(cls, value: str) -> str:
+        if any(match[1] is None for match in BRACE_PATTERN.finditer(value)):
+            raise ValueError("a wording can use {we} and {they} and no other braces")
+        return value
 
 
 class Playbook(VersionedConfig):
     """configs/playbook.yaml."""
 
     name: str
+    names: SideNames
     positions: list[Position] = Field(min_length=1)
 
     @field_validator("positions")
@@ -205,6 +224,13 @@ def _check_length(rule: LengthRule, text_list: list[str]) -> Verdict:
     return Verdict(Outcome.UNACCEPTABLE, f"{length} is above the fallback limit of {fallback}.")
 
 
+def compare(rule: PlaceRule | LengthRule, text_list: list[str]) -> Verdict:
+    """Compare the value in the passages of one clause with a rule."""
+    if isinstance(rule, PlaceRule):
+        return _check_place(rule, text_list)
+    return _check_length(rule, text_list)
+
+
 def check(position: Position, finding: Finding, text: str) -> Verdict:
     """
     Compare what was found for one clause type with its position.
@@ -235,7 +261,7 @@ def check(position: Position, finding: Finding, text: str) -> Verdict:
         return Verdict(Outcome.YOU_DECIDE, reason)
     if position.rule is None:
         return Verdict(Outcome.YOU_DECIDE, "This position needs a person to compare it.")
-    text_list = [text[place.start : place.end] for place in finding.place_list if place.o_sure]
-    if isinstance(position.rule, PlaceRule):
-        return _check_place(position.rule, text_list)
-    return _check_length(position.rule, text_list)
+    return compare(
+        position.rule,
+        [text[place.start : place.end] for place in finding.place_list if place.o_sure],
+    )

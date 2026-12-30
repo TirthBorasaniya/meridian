@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { decide, getReview } from "./api";
+import { Changes } from "./Changes";
 import { ClauseCard } from "./ClauseCard";
 import { ContractText, type PlaceInfo } from "./ContractText";
 import type { Review } from "./types";
@@ -90,6 +91,7 @@ export function ReviewScreen({ id, onChange }: Props) {
               : progressWords(review)}
           </p>
         </header>
+        {review.progress === "done" && <Changes review={review} onReview={setValue} />}
         {review.clauses.map((clause) => (
           <ClauseCard
             key={clause.clause}
@@ -97,8 +99,8 @@ export function ReviewScreen({ id, onChange }: Props) {
             selected={selected}
             canDecide={review.progress === "done"}
             onShow={showInText}
-            onDecide={async (choice, note) => {
-              setValue(await decide(id, clause.clause, choice, note));
+            onDecide={async (choice, note, text) => {
+              setValue(await decide(id, clause.clause, choice, note, text));
               onChange();
             }}
           />

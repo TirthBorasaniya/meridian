@@ -233,6 +233,26 @@ def test_a_new_paragraph_continues_the_numbers():
           ("", "Signed by")]  # fmt: skip
 
 
+def test_a_new_paragraph_can_look_like_one_further_up():
+    data = word_file(numbered("Term", 0) + numbered("an item", 2) + paragraph("Signed by"))
+    text = open_word(data).document.text
+    edit = Edit(text.index("Term"), text.index("an item") + 7, "Law", o_paragraph=True)
+    written = write_changes(data, [NamedEdit(edit, "Law")], "Ana Reviewer", MOMENT)
+    assert [item.label for item in open_word(written.data).document.paragraphs] == [
+        "1.", "(a)", "2.", "",
+    ]  # fmt: skip
+
+
+def test_a_new_paragraph_in_a_table_becomes_a_comment():
+    data = word_file(
+        f"<w:tbl><w:tr><w:tc>{paragraph('Cell')}</w:tc></w:tr></w:tbl>{paragraph('End')}"
+    )
+    written = added(data, "Liability.", after="Cell")
+    assert (written.tracked, written.commented) == (0, 1)
+    assert reading(written.data, o_accepted=True) == ["Cell", "End"]
+    assert "Proposed new paragraph: Liability." in part(written.data, "word/comments.xml")
+
+
 # ============= Comments =============
 
 
@@ -327,6 +347,12 @@ def test_a_file_whose_changes_cannot_be_undone_is_not_returned(monkeypatch):
     monkeypatch.setattr(word_changes._Writer, "_text", losing)
     with pytest.raises(RuntimeError, match="cannot be undone"):
         replaced(word_file(paragraph("The laws of California apply.")), ("California", "Delaware"))
+
+
+def test_overlapping_edits_are_not_written():
+    data = word_file(paragraph("The laws of California apply."))
+    with pytest.raises(RuntimeError, match="overlap"):
+        replaced(data, ("laws of California", "laws of Ohio"), ("California apply", "Ohio applies"))
 
 
 def test_the_intended_text_leaves_out_edits_that_are_only_comments():

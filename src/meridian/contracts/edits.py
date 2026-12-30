@@ -28,14 +28,19 @@ class Edit:
     """
     New text for a range of the contract.
 
-    With `o_paragraph`, the text becomes a new paragraph after the one that ends at `start`, and
-    nothing is replaced.
+    With `o_paragraph`, nothing is replaced. The text becomes a new paragraph behind the one that
+    ends at `end`, and it looks like the one at `start`.
     """
 
     start: int
     end: int
     text: str
     o_paragraph: bool = False
+
+    def overlaps(self, other: "Edit") -> bool:
+        """Return whether two edits touch the same words; new paragraphs can share a place."""
+        o_replacing = not self.o_paragraph and not other.o_paragraph
+        return o_replacing and self.start <= other.end and other.start <= self.end
 
 
 @dataclass(frozen=True)

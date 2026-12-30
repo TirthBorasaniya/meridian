@@ -1,6 +1,6 @@
 // Written by scripts/export_contract_types.py from the models of the API. Do not edit.
 
-export type Choice = "no_change" | "change";
+export type Choice = "accept" | "change" | "reject";
 
 export interface ContractList {
   contracts: ContractSummary[];
@@ -22,9 +22,15 @@ export interface DecisionRequest {
   clause: string;
   choice: Choice;
   note?: string;
+  text?: string;
 }
 
 export type Outcome = "standard" | "fallback" | "unacceptable" | "you_decide" | "confirm_missing" | "waiting" | "not_checked";
+
+export interface PartiesRequest {
+  we: string;
+  they: string;
+}
 
 export interface Piece {
   text: string;
@@ -46,6 +52,8 @@ export interface Review {
   notices: string[];
   paragraphs: ReviewParagraph[];
   clauses: ReviewClause[];
+  parties: ReviewParties;
+  file: ReviewFile;
   not_checked: string[];
   playbook: string;
   playbook_version: number;
@@ -63,6 +71,10 @@ export interface ReviewClause {
   unacceptable: string;
   wording: string;
   if_missing: string;
+  change_where: string;
+  old: string;
+  suggestion: ReviewEdit | null;
+  needs_names: boolean;
   decision: ReviewDecision | null;
 }
 
@@ -71,6 +83,21 @@ export interface ReviewDecision {
   note: string;
   decided: string;
   outdated: boolean;
+  edit: ReviewEdit | null;
+}
+
+export interface ReviewEdit {
+  where: string;
+  text: string;
+  segments: ReviewSegment[];
+  hints: string[];
+}
+
+export interface ReviewFile {
+  name: string;
+  changes: number;
+  author: string;
+  problem: string;
 }
 
 export interface ReviewParagraph {
@@ -79,11 +106,22 @@ export interface ReviewParagraph {
   pieces: Piece[];
 }
 
+export interface ReviewParties {
+  we: string;
+  they: string;
+  known: string[];
+}
+
 export interface ReviewPlace {
   id: string;
   quote: string;
   where: string;
   sure: boolean;
+}
+
+export interface ReviewSegment {
+  kind: "kept" | "deleted" | "inserted";
+  text: string;
 }
 
 export type State = "waiting" | "found" | "unsure" | "not_found" | "not_checked";

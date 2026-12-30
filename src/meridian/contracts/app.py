@@ -9,7 +9,7 @@ import unicodedata
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -19,8 +19,10 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from meridian.contracts.document import UnreadableError
+from meridian.contracts.parties import Parties
 from meridian.contracts.review import Choice, ContractSummary, Review
 from meridian.contracts.service import ContractService, NotDecidableError, build_service
+from meridian.contracts.word_changes import UnwritableError
 
 # ============= Constants =============
 
@@ -28,6 +30,10 @@ UI_DIR = Path(__file__).parent / "ui"
 MISSING_UI = "<p>The review screen is not built. Run <code>make contracts-screen</code>.</p>"
 MAX_NAME_LENGTH = 200
 MAX_NOTE_LENGTH = 2_000
+MAX_EDIT_LENGTH = 20_000
+# a name of a party goes into the middle of a sentence
+PARTY_NAME_PATTERN = r"^[^\x00-\x1f\x7f{}\[\]]*$"
+WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 SECURITY_HEADER_DICT = {
     "Content-Security-Policy": (
         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
@@ -52,11 +58,19 @@ class ContractList(BaseModel):
 
 
 class DecisionRequest(BaseModel):
-    """What a reviewer decided about a clause type."""
+    """What a reviewer decided about a clause type, with the new words unless it was rejected."""
 
     clause: str
     choice: Choice
     note: str = Field(default="", max_length=MAX_NOTE_LENGTH)
+    text: str = Field(default="", max_length=MAX_EDIT_LENGTH)
+
+
+class PartiesRequest(BaseModel):
+    """What the contract calls us and the other party; an empty name is guessed."""
+
+    we: str = Field(max_length=100, pattern=PARTY_NAME_PATTERN)
+    they: str = Field(max_length=100, pattern=PARTY_NAME_PATTERN)
 
 
 # ============= Helpers =============
@@ -141,11 +155,32 @@ def create_app(service: ContractService | None = None) -> FastAPI:
     @app.post("/v1/contracts/{contract_id}/decisions", status_code=201)
     def decide(contract_id: str, body: DecisionRequest) -> Review:
         try:
-            return contracts.decide(contract_id, body.clause, body.choice, body.note.strip())
+            return contracts.decide(
+                contract_id, body.clause, body.choice, body.note.strip(), body.text
+            )
         except KeyError as error:
             raise HTTPException(404, "This contract does not exist.") from error
         except NotDecidableError as error:
             raise HTTPException(409, str(error)) from error
+
+    @app.put("/v1/contracts/{contract_id}/parties")
+    def set_parties(contract_id: str, body: PartiesRequest) -> Review:
+        try:
+            parties = Parties(body.we.strip(), body.they.strip())
+            return contracts.set_parties(contract_id, parties)
+        except KeyError as error:
+            raise HTTPException(404, "This contract does not exist.") from error
+
+    @app.get("/v1/contracts/{contract_id}/word", response_class=Response)
+    def get_word_file(contract_id: str) -> Response:
+        try:
+            name, data = contracts.word_file(contract_id)
+        except KeyError as error:
+            raise HTTPException(404, "This contract does not exist.") from error
+        except UnwritableError as error:
+            raise HTTPException(409, str(error)) from error
+        attachment = f"attachment; filename*=UTF-8''{quote(name)}"
+        return Response(data, media_type=WORD_TYPE, headers={"Content-Disposition": attachment})
 
     # ---------- screen ----------
 

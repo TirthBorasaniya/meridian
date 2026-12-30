@@ -1,8 +1,11 @@
-"""A clause model without a language model, for the contract tests."""
+"""A clause model without a language model, and the steps of a review, for the contract tests."""
 
 import json
 import re
+import time
 from collections.abc import Callable
+
+from fastapi.testclient import TestClient
 
 from meridian.contracts.clause_model import ClauseRelease, ReadingStoppedError, Reply, Span
 
@@ -79,3 +82,35 @@ class FakeClauseModel:
 def sentences_with(word: str) -> Callable[[str], list[str]]:
     """Return a rule that quotes every sentence with a word."""
     return lambda window: [s for s in re.findall(r"[^.\n]*\.", window) if word in s and s.strip()]
+
+
+CLAUSE_LIST = ["Governing Law", "Renewal Term", "Notice Period To Terminate Renewal", "Insurance"]
+RULE_DICT = {
+    "Governing Law": sentences_with("governed by"),
+    "Renewal Term": sentences_with("renews"),
+    "Notice Period To Terminate Renewal": sentences_with("notice"),
+}
+
+
+# ============= Steps of a review =============
+
+
+def upload(client: TestClient, data: bytes, name: str = "msa.docx"):
+    """Upload a contract and return the answer."""
+    return client.post("/v1/contracts", content=data, headers={"X-File-Name": name})
+
+
+def wait_for(client: TestClient, contract_id: str, progress: str = "done") -> dict:
+    """Return the review once the reading is as far as `progress`."""
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        review = client.get(f"/v1/contracts/{contract_id}").json()
+        if review["progress"] == progress:
+            return review
+        time.sleep(0.01)
+    raise AssertionError(f"the contract is {review['progress']}, not {progress}")
+
+
+def clause_of(review: dict, clause: str) -> dict:
+    """Return one clause type of a review."""
+    return next(item for item in review["clauses"] if item["clause"] == clause)
