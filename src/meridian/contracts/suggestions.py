@@ -28,15 +28,17 @@ from meridian.contracts.values import mentions, with_length, with_place
 
 WORD_PATTERN = re.compile(r"\w")
 # a section with a full number in the main part, and not "(a)" or a section of an exhibit
-MAIN_SECTION_PATTERN = re.compile(r"Section \d+(?:\.\d+)*|Article (?:\d+|[IVXLC]+)")
+MAIN_SECTION_PATTERN = re.compile(r"(?:Section|Article) (?P<number>\d+(?:\.\d+)*|[IVXLC]+)")
 GENERAL_PATTERN = re.compile(r"\b(?:general|miscellaneous)\b", re.IGNORECASE)
-MAX_HEADING_LENGTH = 80
-# lines at the end of a contract that belong to no clause
+# words at the end of a contract that belong to no clause
 CLOSING_PATTERN = re.compile(
     r"in witness whereof|signature|intentionally (?:left )?blank|duly (?:authorized|executed)"
-    r"|_{3,}|^\W*(?:by|name|title|date|signed)\s*:",
+    r"|\bparties have (?:executed|signed|caused)|accepted and agreed|agreed and accepted|_{3,}"
+    r"|^\W*(?:by|name|title|date|signed)\s*:",
     re.IGNORECASE,
 )
+# the words that tell what a paragraph is stand at its start
+START_LENGTH = 80
 MIN_CLAUSE_WORDS = 6
 HINT_NUMBER = "This contract has typed numbers, so the new paragraph has none. Add one with Change."
 
@@ -158,48 +160,78 @@ def _text_of(document: ContractDocument, paragraph: Paragraph) -> str:
     return document.text[paragraph.start : paragraph.end]
 
 
+def _o_closing(text: str) -> bool:
+    """Return whether a paragraph belongs to the signatures and to no clause."""
+    # a line with names on both sides has a tab between them
+    o_names = len(text.split()) < MIN_CLAUSE_WORDS or "\t" in text
+    return o_names or bool(CLOSING_PATTERN.search(text[:START_LENGTH]))
+
+
+def _last_article(document: ContractDocument) -> list[int]:
+    """
+    Return the paragraphs of an article that a new clause can join: its heading and its sections.
+
+    That is the article with the general terms, or else the last one of the main part.
+    """
+    number_dict: dict[int, str] = {}
+    for index, item in enumerate(document.paragraphs):
+        main = MAIN_SECTION_PATTERN.fullmatch(item.section) if item.o_own_section else None
+        if main and not CLOSING_PATTERN.search(_text_of(document, item)[:START_LENGTH]):
+            number_dict[index] = main["number"]
+    index_list = list(number_dict)
+    heading_list = [index for index in index_list if "." not in number_dict[index]]
+    general_list = [
+        index
+        for index in heading_list
+        if GENERAL_PATTERN.search(_text_of(document, document.paragraphs[index])[:START_LENGTH])
+    ]
+    if not heading_list:
+        return index_list[-1:]
+    first = (general_list or heading_list)[-1]
+    article = [first]
+    for index in index_list[index_list.index(first) + 1 :]:
+        # up to the next heading, because drafts have sections 18.1 and 18.2 under heading 17
+        if "." not in number_dict[index]:
+            break
+        article.append(index)
+    return article
+
+
 def place_for_new_clause(document: ContractDocument) -> tuple[Paragraph, Paragraph]:
     """
     Return the paragraph whose look a new clause gets, and the one that it stands behind.
 
-    That is the last section of the general terms, or else of the main part. What belongs to that
-    section stays in front of the new one, and signatures and exhibits stay behind it.
+    A new clause becomes the last section of the general terms. What belongs to the section before
+    it stays in front of it, and signatures and exhibits stay behind it.
     """
     item_list = document.paragraphs
-    main_list = [
-        index
-        for index, item in enumerate(item_list)
-        if item.o_own_section
-        and MAIN_SECTION_PATTERN.fullmatch(item.section)
-        and not CLOSING_PATTERN.search(_text_of(document, item)[:MAX_HEADING_LENGTH])
-    ]
-    if not main_list:
+    article = _last_article(document)
+    if not article:
         end_list = [
             index
             for index, item in enumerate(item_list)
-            if CLOSING_PATTERN.search(_text_of(document, item)[:MAX_HEADING_LENGTH])
+            if CLOSING_PATTERN.search(_text_of(document, item)[:START_LENGTH])
             or (item.o_own_section and not item.section.startswith(("Section", "Article")))
         ]
         last = item_list[max(next((i for i in end_list if i), len(item_list)) - 1, 0)]
         return last, last
-    chosen = main_list[-1]
-    for index in reversed(main_list):
-        heading, number = _text_of(document, item_list[index]), item_list[index].section.split()[1]
-        if "." not in number and GENERAL_PATTERN.search(heading[:MAX_HEADING_LENGTH]):
-            below = (f"Section {number}.", f"Article {number}.")
-            own_list = [i for i in main_list if item_list[i].section.startswith(below)]
-            chosen = own_list[-1] if own_list else index
-            break
-    behind = chosen
-    for index in range(chosen + 1, len(item_list)):
-        item, text = item_list[index], _text_of(document, item_list[index])
+    # "16.4" and not "16.4.1", which is a part of it
+    section_list = [index for index in article[1:] if item_list[index].section.count(".") == 1]
+    like = behind = (section_list or article)[-1]
+    section = item_list[like].section
+    for index in range(like + 1, len(item_list)):
+        item = item_list[index]
         if item.o_own_section:
-            if not item.section.startswith(f"{item_list[chosen].section}("):
+            if not item.section.startswith((f"{section}.", f"{section}(")):
                 break
-        elif CLOSING_PATTERN.search(text) or len(text.split()) < MIN_CLAUSE_WORDS:
+        elif _o_closing(_text_of(document, item)):
             break
         behind = index
-    return item_list[chosen], item_list[behind]
+    # a title has another look than the text under it
+    o_title = len(article) == 1 and len(_text_of(document, item_list[like]).split()) < (
+        MIN_CLAUSE_WORDS
+    )
+    return item_list[behind if o_title else like], item_list[behind]
 
 
 def _new_clause(position: Position, document: ContractDocument) -> Proposal:

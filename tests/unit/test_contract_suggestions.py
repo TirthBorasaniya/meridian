@@ -183,6 +183,21 @@ CLOSING = [paragraph("IN WITNESS WHEREOF, they signed."), paragraph("By: ____")]
          "Notices", "They count"),
         ([numbered("Fees", 0), numbered("Fees are due.", 1), paragraph("Exhibit A"),
           numbered("Details", 0)], "Fees are", "Fees are"),
+        # a part of the last section is not the model for a new one
+        ([*GENERAL, paragraph("1.1.1 A detail of it that follows.")], "Notices", "1.1.1"),
+        # a draft can have the wrong numbers under a heading
+        ([*GENERAL, paragraph("7.2 Changes are in writing.")], "7.2", "7.2"),
+        # the end of a clause and the closing words can share a paragraph
+        ([*GENERAL, paragraph("The other party confirms every notice without delay and in the same "
+                              "way in which it was received. IN WITNESS WHEREOF, they signed."),
+          paragraph("One, Inc.\tOther, Inc.")], "Notices", "The other"),
+        ([*GENERAL, paragraph("The Parties have executed this contract on the dates below.")],
+         "Notices", "Notices"),
+        # a title looks different from the text under it
+        ([numbered("Fees", 0), paragraph("The fees are due within thirty days of an invoice.")],
+         "The fees", "The fees"),
+        ([numbered("Fees are due within thirty days of an invoice.", 0),
+          paragraph("They are paid in dollars and without any deduction.")], "Fees", "They"),
         # without numbers, a clause goes in front of the signatures or the first exhibit
         ([paragraph("Fees are due."), *CLOSING], "Fees", "Fees"),
         ([paragraph("Fees are due."), paragraph("Exhibit A"), paragraph("x")], "Fees", "Fees"),
