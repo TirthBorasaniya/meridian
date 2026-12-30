@@ -1,0 +1,53 @@
+/* The demo has no list of contracts, and its first lines have to explain it. */
+.demo {
+  grid-template: "bar" auto "main" minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.about p {
+  margin-top: 8px;
+}
+
+.demo a {
+  color: var(--accent);
+}
+
+.demo .bar {
+  flex-wrap: nowrap;
+}
+
+.demo .bar h1 {
+  flex: none;
+}
+
+.demo .bar p {
+  flex: 1;
+}
+
+.demo .bar a {
+  flex: none;
+  font-size: 13px;
+}
+
+.demo .text .meta {
+  line-height: 1.6;
+}
+
+.summary {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.summary button {
+  justify-self: start;
+}
+
+@media (max-width: 760px) {
+  .demo .bar {
+    flex-wrap: wrap;
+  }
+
+  .demo .bar p {
+    flex: 1 1 100%;
+  }
+}
