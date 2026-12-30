@@ -219,9 +219,14 @@ describe("decisions", () => {
     });
     await user.click(within(await card("Governing law")).getByRole("button", { name: "Accept" }));
     await screen.findByText(/Saved on/);
-    await new Promise((done) => requestAnimationFrame(done));
-    const scrolled = vi.mocked(Element.prototype.scrollIntoView).mock.contexts as Element[];
-    expect(scrolled.map((element) => element.textContent)).toEqual(isWide ? ["Texas"] : []);
+    const scrolled = () =>
+      (vi.mocked(Element.prototype.scrollIntoView).mock.contexts as Element[]).map(
+        (element) => element.textContent,
+      );
+    if (isWide) await waitFor(() => expect(scrolled()).toEqual(["Texas"]));
+    // long enough for a scroll that must not come
+    else await new Promise((done) => setTimeout(done, 100));
+    expect(scrolled()).toEqual(isWide ? ["Texas"] : []);
   });
 
   it("keeps the new words in sight behind a long passage that is struck", async () => {
