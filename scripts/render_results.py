@@ -1,11 +1,12 @@
-"""Render README tables from `results/*.json` between `<!-- results:<name>:start -->` and
-`<!-- results:<name>:end -->` markers. A block is filled only when its results file exists and
-stays empty otherwise; the headline block lists only the measures that exist. `--check` exits
-non-zero when the README differs from the rendering (CI) and passes when no results exist.
+"""Render the tables of README.md and docs/results.md from `results/*.json`, between
+`<!-- results:<name>:start -->` and `<!-- results:<name>:end -->` markers. A block is filled only
+when its results file exists and stays empty otherwise; the summary and the headline block list
+only the measures that exist. `--check` exits non-zero when a page differs from the rendering (CI)
+and passes when no results exist.
 
 Usage::
 
-    uv run python scripts/render_results.py          # rewrite README.md
+    uv run python scripts/render_results.py          # rewrite the pages
     uv run python scripts/render_results.py --check  # verify only
 """
 
@@ -18,6 +19,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 README_PATH = REPO_ROOT / "README.md"
+PAGE_LIST = [README_PATH, REPO_ROOT / "docs" / "results.md"]
 RESULTS_DIR = REPO_ROOT / "results"
 BLOCK_PATTERN = re.compile(
     r"(<!-- results:(?P<name>[a-z0-9_]+):start -->\n)(?P<body>.*?)(<!-- results:(?P=name):end -->)",
@@ -85,6 +87,47 @@ def provenance(result: dict) -> str:
 
 
 # ============= Renderers =============
+
+
+def render_summary(results: dict) -> str:
+    """Return the measured results of the README in one short table."""
+    row_list = []
+    if "playbook_values" in results:
+        metrics = results["playbook_values"]["metrics"]
+        every = metrics["all"]
+        row_list.append(
+            row(
+                f"Reads the place or the length in a clause as people wrote it down "
+                f"({every['clauses']} clauses, {metrics['dataset']['name']})",
+                f"{every['right']['count']} right, {every['left_to_a_person']['count']} left to a "
+                f"person, {every['wrong']['count']} wrong",
+            )
+        )
+    if "word_changes" in results:
+        metrics = results["word_changes"]["metrics"]
+        row_list.append(
+            row(
+                f"Rejecting the tracked changes gives back the original "
+                f"({metrics['contracts']} Word contracts, {metrics['dataset']['name']})",
+                f"{metrics['undone_to_the_original']} of {metrics['contracts']}",
+            )
+        )
+    # the test questions replace the development questions once they are measured
+    search = results.get("paper_search_test") or results.get("paper_search_dev")
+    if search:
+        metrics = search["metrics"]
+        dataset, method_dict = metrics["dataset"], metrics["methods"]
+        row_list.append(
+            row(
+                f"Finds what people marked in a paper among the first five passages "
+                f"({dataset['used']} questions, {dataset['name']}, {dataset['split']})",
+                f"{method_dict['hybrid']['recall_at_5']['value']:.0%} with both searches, "
+                f"{method_dict['sparse']['recall_at_5']['value']:.0%} by keyword",
+            )
+        )
+    if not row_list:
+        return ""
+    return "\n".join(["| Measured | Result |", "|---|---|", *row_list]) + "\n"
 
 
 def render_headline(results: dict) -> str:
@@ -509,7 +552,7 @@ RENDERER_DICT: dict[str, Callable[[dict], str]] = {
 }
 
 
-# ============= README =============
+# ============= Pages =============
 
 
 def load_results(results_dir: Path = RESULTS_DIR) -> dict[str, dict]:
@@ -526,6 +569,8 @@ def render_block(name: str, results: dict[str, dict]) -> str:
     """Return the body of one marker block."""
     if name == "headline":
         return render_headline(results)
+    if name == "summary":
+        return render_summary(results)
     if name not in RENDERER_DICT:
         raise KeyError(f"unknown results block {name!r}")
     if name not in results:
@@ -533,8 +578,8 @@ def render_block(name: str, results: dict[str, dict]) -> str:
     return RENDERER_DICT[name](results[name])
 
 
-def render_readme(text: str, results: dict[str, dict]) -> str:
-    """Replace every marker block in the README text."""
+def render_page(text: str, results: dict[str, dict]) -> str:
+    """Replace every marker block in the text of a page."""
 
     def replace(match: re.Match) -> str:
         return match.group(1) + render_block(match.group("name"), results) + match.group(4)
@@ -543,18 +588,22 @@ def render_readme(text: str, results: dict[str, dict]) -> str:
 
 
 def main() -> int:
-    """Rewrite the README, or verify it with `--check`."""
+    """Rewrite the pages, or verify them with `--check`."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    current = README_PATH.read_text()
-    rendered = render_readme(current, load_results())
-    if args.check:
+    results = load_results()
+    stale_list = []
+    for path in PAGE_LIST:
+        current = path.read_text()
+        rendered = render_page(current, results)
         if rendered != current:
-            print("README.md tables are stale; run `make results`", file=sys.stderr)
-            return 1
-        return 0
-    README_PATH.write_text(rendered)
+            stale_list.append(path.name)
+            if not args.check:
+                path.write_text(rendered)
+    if args.check and stale_list:
+        print(f"stale tables in {', '.join(stale_list)}; run `make results`", file=sys.stderr)
+        return 1
     return 0
 
 

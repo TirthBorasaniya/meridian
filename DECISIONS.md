@@ -361,7 +361,7 @@ Consequences: five of the eight types always say "You decide". The measurement u
 people marked, so it leaves out the mistakes of the clause model.
 
 ## D-019: A suggestion changes a value or offers the approved wording, and a person accepts it
-Status: accepted (2026-12-29)
+Status: accepted (2026-12-29). D-021 replaces what it says about passages that need judgment
 Context: the other party reads every struck word, so an edit should strike no more than it has to. A
 suggestion that is wrong and looks finished does more harm than none. For most positions nobody has
 judged the passage when the suggestion is made (D-018).
@@ -404,3 +404,50 @@ could not accept a change).
 Consequences: rejecting all changes gives the original, which is measured on public contracts
 (`results/word_changes.json`). No test opens the file in Microsoft Word. The changes carry the name of
 the computer's user unless `configs/contracts.yaml` names another one, and the screen shows it.
+
+## D-021: Whose right it is comes before the wording
+Status: accepted (2026-12-29)
+Context: a wording that protects us in one contract can take a right away from us in the next. The
+wording about audits limited those of the other party. In a public contract where only the customer
+may audit, it would have given that right to the supplier. The approved wording also took the place of
+the whole passage, and with it of every protection that the wording does not know.
+Decision: a position names whose right or duty it is about, and for whom a change is offered (`side`
+in the playbook). Code reads the passage for that before anything is offered. It knows the usual forms
+of a sentence ("X may", "X shall give Y access", "by X", "neither party") and every name that the
+contract gives a party. Any other form counts as not clear. Then nothing is offered, and the screen
+says why. The same goes for a right that is ours already. A wording helps one side only, is added
+behind the sentence of the passage, and strikes nothing. It says that it adds to the rights we have,
+so that nobody reads it as a complete list. A value changes only where that cannot cost us a right: a
+renewal that only we can choose stays, and so does a notice that only the other party owes us. A value
+that binds both follows the playbook, and the screen says that it changes for both. Only the law of
+another country gives way to the approved wording as a whole, and only when the passage settles
+nothing else. The names of the parties decide all of this, so an accepted suggestion that does not
+hold under corrected names has to be decided again.
+The forms were written on the training contracts of CUAD. Then every change that would be offered in
+its validation contracts was read, with each party in turn as "we". The mistakes found there were
+fixed, so these contracts are no test of the reader.
+Alternatives: a language model that tells whose right it is (rejected for now: there is no test of it,
+and a wrong answer would look like a right one); the wording with a warning (rejected: what is offered
+gets accepted); wordings that bind both parties alike (rejected: they loosen what already binds the
+other party).
+Consequences: fewer passages get a suggestion. Most passages about liability get none, because they
+exclude kinds of damages and cap no amount. A contract with several parties is read as if there were
+two. How often the reader is right is not measured.
+
+## D-022: The public demo is one finished review in a static page
+Status: accepted (2026-12-29)
+Context: the program needs a model of 1 GB, and few visitors will build it. A public server would cost
+money, and people would upload contracts to it that are confidential.
+Decision: the demo is a static page on GitHub Pages with the screen of the program and one finished
+review. `scripts/export_demo.py` reads a public contract as an upload is read and writes the review to
+`web/demo/review.json`. The contract is from the validation contracts of CUAD, so the model has not
+learned from it. Nothing is corrected by hand, and the page names the commit. A small part of the
+server, which applies a decision to the review, exists a second time in the browser
+(`web/demo/decisions.ts`). Decisions stay in the storage of the browser. The security policy of the
+page forbids every connection. The source and the license stand above the text.
+Alternatives: the program on a hosted server (rejected for the reasons above); the Python code in the
+browser (rejected: tens of megabytes before the first word appears); a video (rejected: nobody can try
+anything).
+Consequences: a visitor cannot get a Word file, because the contract is a PDF and the writer is not in
+the page. After a change of the rules or the playbook, the review has to be written again. The rule
+about two changes of the same words exists twice, and both have tests.

@@ -1,6 +1,6 @@
 # Architecture
 
-Search is measured (README). The answer agent and the API have unit tests only. Daily ingestion,
+Search is measured ([results.md](results.md)). The answer agent and the API have unit tests only. Daily ingestion,
 rebuild gates, releases, and the semantic cache are parked (DECISIONS.md D-013). The contract review
 is a program of its own and shares none of the services below (last section).
 
@@ -55,7 +55,9 @@ no API key (DECISIONS.md D-016).
    are derived from the answers and the playbook on every request, so a changed playbook applies at
    once.
 4. **Names** (`PUT /v1/contracts/{id}/parties`): what the contract calls the parties, when the guess is
-   wrong. An accepted wording keeps the place of a name open, so a corrected name reaches it.
+   wrong. An accepted wording keeps the place of a name open, so a corrected name reaches it. The names
+   also tell whose right a passage states (DECISIONS.md D-021). An accepted suggestion that is not
+   made under the new names counts as open again.
 5. **Decision** (`POST /v1/contracts/{id}/decisions`): accept, change, or reject. It is stored with the
    new words, their place, and the model and the playbook that the reviewer saw. Earlier decisions
    stay as history. After a change of either, the screen asks again.
@@ -63,7 +65,12 @@ no API key (DECISIONS.md D-016).
    anew on every request. The same decisions give the same bytes (DECISIONS.md D-020).
 
 The screen in `web/` is built into `src/meridian/contracts/ui/`. Its types are written from the models
-of the API by `scripts/export_contract_types.py`, and a test compares them.
+of the API by `scripts/export_contract_types.py`, and a test compares them. It talks to the server
+through one small interface (`web/src/api.ts`).
+
+The demo page in `web/demo/` answers the same interface from a review in a file, without a server
+(DECISIONS.md D-022). `.github/workflows/pages.yml` tests and builds it and publishes it on GitHub
+Pages after a push to `main`.
 
 | Protection | Mechanism |
 |---|---|
@@ -71,5 +78,6 @@ of the API by `scripts/export_contract_types.py`, and a test compares them.
 | Nothing leaves the computer | The security policy of the page forbids every other address |
 | A hostile file does no harm | Limits on size, pages, and unpacked parts; no document types in XML; text is never run as markup |
 | Text in a contract gives no orders | Only quotes that stand in the contract count, and verdicts come from code |
+| No suggestion takes a right away from us | Whose right it is has to be clear first; a wording is added and strikes nothing |
 | Nobody accepts words that they have not seen | An accepted suggestion comes back as it was shown, and the server compares it with the current one |
 | The other party learns nothing from the file | A comment names the rule; notes, reasons, and limits stay in the database |

@@ -35,9 +35,42 @@ def _summary(value: float) -> dict:
 def test_missing_results_leave_blocks_empty():
     module = _renderer()
     text = "<!-- results:e2:start -->\nold\n<!-- results:e2:end -->\n"
-    rendered = module.render_readme(text, {})
+    rendered = module.render_page(text, {})
     assert rendered == "<!-- results:e2:start -->\n<!-- results:e2:end -->\n"
     assert module.render_block("headline", {}) == ""
+    assert module.render_block("summary", {}) == ""
+
+
+def test_the_summary_says_every_result_in_one_line():
+    module = _renderer()
+    share = {"right": {"count": 9}, "left_to_a_person": {"count": 1}, "wrong": {"count": 0}}
+    recall = {name: {"recall_at_5": {"value": value}} for name, value in
+              (("hybrid", 0.739), ("sparse", 0.673))}  # fmt: skip
+    results = {
+        "playbook_values": {
+            "metrics": {"dataset": {"name": "CUAD"}, "all": {"clauses": 10, **share}}
+        },
+        "word_changes": {
+            "metrics": {
+                "dataset": {"name": "Contracts"}, "contracts": 7, "undone_to_the_original": 6
+            }
+        },
+        "paper_search_dev": {
+            "metrics": {
+                "dataset": {"name": "QASPER", "split": "dev", "used": 888}, "methods": recall
+            }
+        },
+    }  # fmt: skip
+    line_list = module.render_block("summary", results).splitlines()
+    assert len(line_list) == 5
+    assert line_list[2].endswith("| 9 right, 1 left to a person, 0 wrong |")
+    assert line_list[3].endswith("(7 Word contracts, Contracts) | 6 of 7 |")
+    assert line_list[4].endswith("| 74% with both searches, 67% by keyword |")
+    # a number of the test questions stands in front of one that choices were made on
+    test = {**results["paper_search_dev"]["metrics"]}
+    test["dataset"] = {"name": "QASPER", "split": "test", "used": 900}
+    block = module.render_block("summary", {**results, "paper_search_test": {"metrics": test}})
+    assert "900 questions, QASPER, test" in block and "888" not in block
 
 
 def test_e1_renders_from_a_results_file(tmp_path):
@@ -103,10 +136,15 @@ def test_paper_search_shows_every_method_and_signed_differences():
     assert "888 questions about 270 papers" in block
 
 
-def test_committed_readme_is_current():
+def test_the_committed_pages_are_current():
     module = _renderer()
-    text = module.README_PATH.read_text()
-    assert module.render_readme(text, module.load_results()) == text
+    results = module.load_results()
+    for path in module.PAGE_LIST:
+        text = path.read_text()
+        assert module.render_page(text, results) == text, path.name
+    # every measured result stands on the page with the results
+    shown = module.PAGE_LIST[1].read_text()
+    assert all(f"<!-- results:{name}:start -->" in shown for name in results)
 
 
 def test_every_cli_handler_resolves():
