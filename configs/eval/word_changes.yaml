@@ -1,0 +1,34 @@
+# Tracked changes in public Word contracts: random edits are written into them and undone again.
+# Only the contracts of the benchmark are used. Its answers, the edits of lawyers, stay closed.
+version: 1
+
+dataset:
+  name: "RedlineBench"
+  license: "CC BY 4.0"
+  url: "https://huggingface.co/datasets/crosbylegal/RedlineBench/resolve/eee1b6790982ed1279e86bec7616b662a61993e6/tasks/redline-{task}/environment/app/contract.docx"
+  data_dir: "data/redlinebench"
+  # over the name of every task and its file, in this order; tasks with the same contract are left out
+  sha256: "0a2bc88f58408e865c1e312e8950f1cfe50b8cbb591fb44868f6bb0742c7062d"  # pragma: allowlist secret
+  tasks: [
+    s1-t1-g01a, s1-t1-g01c, s1-t2-g01a, s1-t2-g01b, s1-t2-g02a, s1-t2-g02b, s1-t2-g03a,
+    s1-t2-g03b, s1-t2-g04a, s1-t2-g05a, s1-t2-g05c, s1-t3-g01a, s1-t3-g02a, s1-t3-g03a,
+    s1-t3-g04a, s1-t3-g05a, s1-t3-g06a, s1-t3-g07a, s1-t3-g08a, s1-t3-g09a, s1-t3-g10a,
+    s1-t3-g11a, s1-t3-g12a, s1-t3-g13a, s1-t3-g14a, s1-t3-g15a, s1-t4-g01a, s1-t4-g02a,
+    s1-t4-g03a, s1-t4-g04a, s1-t4-g05a, s1-t4-g06a, s1-t4-g07a, s1-t4-g08a, s1-t4-g09a,
+    s1-t4-g10a, s1-t4-g11a, s1-t4-g12a, s1-t4-g13a, s1-t4-g14a, s1-t4-g15a, s2-t1-g01a,
+    s2-t1-g01b, s2-t1-g01c, s2-t2-g01a, s2-t2-g01b, s2-t2-g02a, s2-t2-g03a, s2-t2-g03b,
+    s2-t2-g04a, s2-t3-g01a, s2-t3-g02a, s2-t3-g03a, s2-t3-g04a, s2-t3-g05a, s2-t3-g06a,
+    s2-t3-g07a, s2-t3-g08a, s2-t3-g09a, s2-t3-g10a, s2-t3-g11a, s2-t3-g12a, s2-t4-g01a,
+    s2-t4-g02a, s2-t4-g03a, s2-t4-g04a, s2-t4-g05a, s2-t4-g06a, s2-t4-g07a, s2-t4-g08a,
+    s2-t4-g09a, s2-t4-g10a, s2-t4-g11a, s2-t4-g12a, s3-t1-g01a, s3-t1-g01b, s3-t2-g01a,
+    s3-t2-g02a, s3-t2-g02c, s3-t2-g03a, s3-t2-g04a, s3-t2-g05a, s3-t3-g01a, s3-t3-g02a,
+    s3-t3-g03a, s3-t3-g04a, s3-t3-g05a, s3-t3-g06a, s3-t3-g07a, s3-t3-g08a, s3-t3-g09a,
+    s3-t3-g10a, s3-t3-g11a, s3-t3-g12a, s3-t3-g13a, s3-t3-g14a, s3-t3-g15a, s3-t4-g01a,
+    s3-t4-g02a, s3-t4-g03a, s3-t4-g04a, s3-t4-g05a, s3-t4-g06a, s3-t4-g07a, s3-t4-g08a,
+    s3-t4-g09a, s3-t4-g10a, s3-t4-g11a, s3-t4-g12a, s3-t4-g13a, s3-t4-g14a, s3-t4-g15a,
+  ]
+
+seed: 20260101
+edits_per_file: 12
+
+output: "word_changes"

@@ -95,9 +95,9 @@ def _add_paper_search_args(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _add_playbook_eval_args(parser: argparse.ArgumentParser) -> None:
+def _add_data_eval_args(parser: argparse.ArgumentParser) -> None:
     _add_eval_args(parser)
-    parser.add_argument("--data-dir", default=None, help="folder of the downloaded file")
+    parser.add_argument("--data-dir", default=None, help="folder of the downloaded files")
 
 
 def _add_build_set_args(parser: argparse.ArgumentParser) -> None:
@@ -194,7 +194,13 @@ COMMAND_LIST: list[CommandSpec] = [
         ("eval", "playbook"),
         "meridian.eval.playbook_eval:cli_eval",
         "compare the values that the playbook check reads with those that people wrote down",
-        _add_playbook_eval_args,
+        _add_data_eval_args,
+    ),
+    (
+        ("eval", "word"),
+        "meridian.eval.word_eval:cli_eval",
+        "write tracked changes into public Word contracts, undo them, and compare",
+        _add_data_eval_args,
     ),
     (
         ("eval", "retrieval"),

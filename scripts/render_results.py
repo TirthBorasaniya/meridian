@@ -28,6 +28,7 @@ EXPERIMENT_FILE_DICT = {
     "paper_search_dev": "paper_search_dev.json",
     "paper_search_test": "paper_search_test.json",
     "playbook_values": "playbook_values.json",
+    "word_changes": "word_changes.json",
     "e1": "e1_retrieval.json",
     "e2": "e2_answers.json",
     "e3": "e3_serving.json",
@@ -233,6 +234,32 @@ def render_playbook_values(result: dict) -> str:
                 share(summary["wrong"]),
             )
         )
+    return "\n".join(line_list) + "\n" + provenance(result)
+
+
+def render_word_changes(result: dict) -> str:
+    """Return whether tracked changes in public Word contracts can be undone."""
+    metrics = result["metrics"]
+    contracts = metrics["contracts"]
+    line_list = [
+        f"{metrics['dataset']['name']}, {contracts} Word contracts, "
+        f"{metrics['with_changes_of_others']} of them with tracked changes of other people.",
+        "",
+        "| Measure | Result |",
+        "|---|---|",
+        row("Random edits", metrics["edits"]),
+        row("Written as tracked changes", metrics["tracked"]),
+        row("Written as comments", metrics["commented"]),
+        row("Contracts written", f"{metrics['written']} of {contracts}"),
+        row(
+            "Rejecting the changes gives the original",
+            f"{metrics['undone_to_the_original']} of {contracts}",
+        ),
+        row(
+            "Every other part of the file is unchanged",
+            f"{metrics['other_parts_unchanged']} of {contracts}",
+        ),
+    ]
     return "\n".join(line_list) + "\n" + provenance(result)
 
 
@@ -472,6 +499,7 @@ RENDERER_DICT: dict[str, Callable[[dict], str]] = {
     "paper_search_dev": render_paper_search,
     "paper_search_test": render_paper_search,
     "playbook_values": render_playbook_values,
+    "word_changes": render_word_changes,
     "e1": render_e1,
     "e2": render_e2,
     "e3": render_e3,
