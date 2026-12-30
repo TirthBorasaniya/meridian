@@ -133,6 +133,40 @@ def test_the_main_part_can_have_another_name():
     assert read(word_file(paragraph("Text"), main="word/document2.xml")).text == "Text"
 
 
+RUNNING = "This Agreement is governed by the laws of the State of Oklahoma without regard to its"
+
+
+@pytest.mark.parametrize(
+    ("line_list", "paragraph_count"),
+    [
+        # a gap in the middle of a sentence is no new paragraph
+        ([RUNNING, "", "", "conflict of laws rules."], 1),
+        ([RUNNING, "", "", "Choice of Law rules."], 1),
+        ([f"{RUNNING}.", "", "", "Conflicts are rare."], 2),
+        ([f"{RUNNING}; or", "", "", "another rule."], 2),
+        # a new item, the number of the page, and the text under a heading start anew
+        ([RUNNING, "", "", "(b) another rule."], 2),
+        ([RUNNING, "", "", "E - 5"], 2),
+        (
+            [
+                "ERRORS AND OMISSIONS, FIDELITY, AND CRIME INSURANCE OF THE AGENCY",
+                "",
+                "",
+                "The text.",
+            ],
+            2,
+        ),
+        # a short line without a point is a heading or a cell
+        (["Governing law", "", "", "This is the text."], 2),
+        ([RUNNING, "", "", "Governing law", "", "", "This is the text."], 2),
+    ],
+)
+def test_a_printed_paragraph_goes_on_behind_a_gap(line_list, paragraph_count):
+    document = read(pdf_file([line_list]))
+    assert len(document.paragraphs) == paragraph_count
+    assert document.text.split() == " ".join(line_list).split()
+
+
 def test_a_pdf_keeps_the_page_of_every_paragraph():
     document = read(pdf_file([["Term. One year", "from the start."], ["Governing law."]]))
     assert document.kind == "pdf"

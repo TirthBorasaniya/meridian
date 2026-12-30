@@ -6,21 +6,37 @@ the screen shows is cut from it. Paragraphs keep their range, their section numb
 
 import bisect
 import logging
+import re
 import threading
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict
+
+if TYPE_CHECKING:
+    import pymupdf
 
 logger = logging.getLogger(__name__)
 
 # ============= Constants =============
 
 # bump when a reader changes the text of a file, because stored places refer to that text
-READER_VERSION = 1
+READER_VERSION = 2
 PARAGRAPH_BREAK = "\n\n"
 PDF_START = b"%PDF-"
 # the PDF library works in one thread at a time
 PDF_LOCK = threading.Lock()
+# a running line ends this close to the right edge of the print and is this wide, as shares of the
+# page; it has at least this many words, unlike a heading or the cell of a table
+EDGE_SHARE = 0.12
+WIDTH_SHARE = 0.5
+MIN_LINE_WORDS = 6
+FINISHED_PATTERN = re.compile(r"[.;:!?][\"')\]\u201d\u2019]*(?:\s+(?:and|or))?\s*$")
+# what starts anew: "(a)", "12.", "B.", or the number at the foot of a page
+NEW_START_PATTERN = re.compile(
+    r"\s*(?:\(?(?:\d{1,3}(?:\.\d+)*|[a-z]|[ivx]{1,4})[.)]\s|\d{1,3}(?:\.\d+)+\s"
+    r"|(?:page\s*)?(?:[a-z]\s*-\s*)?\d+\s*(?:of\s*\d+)?\s*$)",
+    re.IGNORECASE,
+)
 ZIP_START = b"PK\x03\x04"
 # old Word files and files with a password share this container
 OLE_START = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
@@ -66,9 +82,13 @@ class ContractDocument(BaseModel):
     paragraphs: list[Paragraph]
     notices: list[str] = []
 
+    def index_at(self, position: int) -> int:
+        """Return the number of the paragraph that holds a character, or -1 if none starts there."""
+        return bisect.bisect_right(self.paragraphs, position, key=lambda item: item.start) - 1
+
     def paragraph_at(self, position: int) -> Paragraph | None:
         """Return the paragraph that holds a character, or the last one before it."""
-        index = bisect.bisect_right(self.paragraphs, position, key=lambda item: item.start) - 1
+        index = self.index_at(position)
         return self.paragraphs[index] if index >= 0 else None
 
     def where(self, position: int) -> str:
@@ -103,9 +123,48 @@ def join_lines(block: str) -> str:
     return joined
 
 
+def _paragraphs_of(page: "pymupdf.Page", flags: int) -> list[str]:
+    """
+    Return the printed paragraphs of a page.
+
+    The library cuts a paragraph where the space between two lines differs a little. It goes on
+    when its last line runs to the edge of the print and ends no sentence.
+    """
+    width = page.rect.width
+    # per block the start, the end, and the words of its last line
+    line_dict: dict[int, tuple[float, float, str]] = {}
+    for block in page.get_text("dict", flags=flags)["blocks"]:
+        for line in block.get("lines", []):
+            words = "".join(span["text"] for span in line["spans"])
+            if words.strip():
+                line_dict[block["number"]] = (line["bbox"][0], line["bbox"][2], words)
+    edge = max((end for _, end, _ in line_dict.values()), default=0.0)
+    paragraph_list: list[str] = []
+    o_open = o_capitals = False
+    # the last values of a block are its number and what tells text from images
+    for *_, content, number, kind in page.get_text("blocks", flags=flags):
+        if kind != 0 or number not in line_dict:
+            continue
+        plain = plain_spaces(content)
+        # a heading in capitals can fill a line, too
+        if o_open and plain.isupper() == o_capitals and not NEW_START_PATTERN.match(plain):
+            paragraph_list[-1] += f"\n{content}"
+        else:
+            paragraph_list.append(content)
+        start, end, words = line_dict[number]
+        o_capitals = words.isupper()
+        o_running = (
+            end - start > WIDTH_SHARE * width
+            and end > edge - EDGE_SHARE * width
+            and len(words.split()) >= MIN_LINE_WORDS
+        )
+        o_open = o_running and not FINISHED_PATTERN.search(plain)
+    return paragraph_list
+
+
 def read_pdf(data: bytes, max_pages: int) -> ContractDocument:
     """
-    Return the text layer of a PDF, with the paragraphs that the library sees on each page.
+    Return the text layer of a PDF with its paragraphs and their pages.
 
     Raises
     ------
@@ -124,11 +183,7 @@ def read_pdf(data: bytes, max_pages: int) -> ContractDocument:
                 raise UnreadableError("This PDF is protected with a password.")
             if pdf.page_count > max_pages:
                 raise UnreadableError(f"This PDF has more than {max_pages} pages.")
-            page_list = [
-                # the last value of a block tells text from images
-                [block[4] for block in page.get_text("blocks", flags=flags) if block[6] == 0]
-                for page in pdf
-            ]
+            page_list = [_paragraphs_of(page, flags) for page in pdf]
     except UnreadableError:
         raise
     except (RuntimeError, ValueError, pymupdf.mupdf.FzErrorBase) as error:
