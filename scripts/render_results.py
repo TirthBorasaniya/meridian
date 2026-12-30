@@ -1,6 +1,6 @@
 """Render the tables of README.md and docs/results.md from `results/*.json`, between
 `<!-- results:<name>:start -->` and `<!-- results:<name>:end -->` markers. A block is filled only
-when its results file exists and stays empty otherwise; the summary and the headline block list
+when its results file exists and stays empty otherwise; the summaries and the headline block list
 only the measures that exist. `--check` exits non-zero when a page differs from the rendering (CI)
 and passes when no results exist.
 
@@ -90,7 +90,7 @@ def provenance(result: dict) -> str:
 
 
 def render_summary(results: dict) -> str:
-    """Return the measured results of the README in one short table."""
+    """Return the measured results of the contract review in one short table."""
     row_list = []
     if "playbook_values" in results:
         metrics = results["playbook_values"]["metrics"]
@@ -112,22 +112,31 @@ def render_summary(results: dict) -> str:
                 f"{metrics['undone_to_the_original']} of {metrics['contracts']}",
             )
         )
-    # the test questions replace the development questions once they are measured
-    search = results.get("paper_search_test") or results.get("paper_search_dev")
-    if search:
-        metrics = search["metrics"]
-        dataset, method_dict = metrics["dataset"], metrics["methods"]
-        row_list.append(
-            row(
-                f"Finds what people marked in a paper among the first five passages "
-                f"({dataset['used']} questions, {dataset['name']}, {dataset['split']})",
-                f"{method_dict['hybrid']['recall_at_5']['value']:.0%} with both searches, "
-                f"{method_dict['sparse']['recall_at_5']['value']:.0%} by keyword",
-            )
-        )
     if not row_list:
         return ""
     return "\n".join(["| Measured | Result |", "|---|---|", *row_list]) + "\n"
+
+
+def render_search_summary(results: dict) -> str:
+    """Return the measured results of the paper search in one short table."""
+    # the test questions replace the development questions once they are measured
+    search = results.get("paper_search_test") or results.get("paper_search_dev")
+    if search is None:
+        return ""
+    dataset, method_dict = search["metrics"]["dataset"], search["metrics"]["methods"]
+    line_list = [
+        f"| Search ({dataset['used']} questions, {dataset['name']}, {dataset['split']}) "
+        "| Marked passages among the first five |",
+        "|---|---|",
+    ]
+    for name, label in {
+        "hybrid": "Keyword and vector combined",
+        "dense": "Vector",
+        "hybrid_rerank": "Combined, then reranked",
+        "sparse": "Keyword",
+    }.items():
+        line_list.append(row(label, f"{method_dict[name]['recall_at_5']['value']:.0%}"))
+    return "\n".join(line_list) + "\n"
 
 
 def render_headline(results: dict) -> str:
@@ -571,6 +580,8 @@ def render_block(name: str, results: dict[str, dict]) -> str:
         return render_headline(results)
     if name == "summary":
         return render_summary(results)
+    if name == "search_summary":
+        return render_search_summary(results)
     if name not in RENDERER_DICT:
         raise KeyError(f"unknown results block {name!r}")
     if name not in results:

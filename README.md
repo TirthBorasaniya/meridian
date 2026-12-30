@@ -28,7 +28,7 @@ The program itself runs on your own computer, and your contract does not leave i
 4. **It writes.** The accepted changes go into the Word file as tracked changes, each with a comment.
    Rejecting them gives back the original.
 
-![Two cards: a suggestion behind the cap of the other party, and an audit right that is left alone](docs/images/cards.png)
+<img src="docs/images/cards.png" width="640" alt="Two cards: a suggestion behind the cap of the other party, and an audit right that is left alone">
 
 *Left: both parties have a cap, and the suggestion goes to the cap of the other party. Right: the audit
 right is ours, so nothing is offered (contract from RedlineBench by `crosbylegal`, CC BY 4.0).*
@@ -40,7 +40,6 @@ right is ours, so nothing is offered (contract from RedlineBench by `crosbylegal
 |---|---|
 | Reads the place or the length in a clause as people wrote it down (118 clauses, CUAD v1) | 114 right, 4 left to a person, 0 wrong |
 | Rejecting the tracked changes gives back the original (112 Word contracts, RedlineBench) | 112 of 112 |
-| Finds what people marked in a paper among the first five passages (888 questions, QASPER v0.3, dev) | 74% with both searches, 67% by keyword |
 <!-- results:summary:end -->
 
 People marked or wrote down what each number is compared with, except for the Word files, which are
@@ -50,7 +49,7 @@ right whose right a passage states, and whether a suggestion is a good one.
 
 ## Limits
 
-- **It is no legal advice.** The playbook is a sample for a company that buys software and services,
+- **It is not legal advice.** The playbook is a sample for a company that buys software and services,
   and no lawyer has reviewed it.
 - **The model makes mistakes.** It misses clauses and marks wrong passages. "Not found" is a question
   to you, not an answer.
@@ -90,10 +89,20 @@ flowchart LR
 
 ## The second part: paper search
 
-Meridian also finds the passages of research papers that answer a question, and it compares keyword
-search, vector search, both combined, and reranking on questions that people asked. Both combined is
-the best, and reranking makes it worse. An agent on top of it writes answers with citations and has no
-measured result yet. See [docs/paper-search.md](docs/paper-search.md).
+Meridian also finds the passages of a research paper that answer a question. This part compares four
+ways to search, on questions that people asked and passages that people marked.
+
+<!-- results:search_summary:start -->
+| Search (888 questions, QASPER v0.3, dev) | Marked passages among the first five |
+|---|---|
+| Keyword and vector combined | 74% |
+| Vector | 72% |
+| Combined, then reranked | 70% |
+| Keyword | 67% |
+<!-- results:search_summary:end -->
+
+An agent on top of it writes answers with citations. It has no measured result yet. See
+[docs/paper-search.md](docs/paper-search.md).
 
 ## Repository layout
 

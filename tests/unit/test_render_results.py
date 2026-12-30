@@ -39,13 +39,14 @@ def test_missing_results_leave_blocks_empty():
     assert rendered == "<!-- results:e2:start -->\n<!-- results:e2:end -->\n"
     assert module.render_block("headline", {}) == ""
     assert module.render_block("summary", {}) == ""
+    assert module.render_block("search_summary", {}) == ""
 
 
-def test_the_summary_says_every_result_in_one_line():
+def test_the_summaries_say_every_result_in_one_line():
     module = _renderer()
     share = {"right": {"count": 9}, "left_to_a_person": {"count": 1}, "wrong": {"count": 0}}
-    recall = {name: {"recall_at_5": {"value": value}} for name, value in
-              (("hybrid", 0.739), ("sparse", 0.673))}  # fmt: skip
+    value_dict = {"hybrid": 0.739, "dense": 0.716, "hybrid_rerank": 0.699, "sparse": 0.673}
+    recall = {name: {"recall_at_5": {"value": value}} for name, value in value_dict.items()}
     results = {
         "playbook_values": {
             "metrics": {"dataset": {"name": "CUAD"}, "all": {"clauses": 10, **share}}
@@ -62,14 +63,18 @@ def test_the_summary_says_every_result_in_one_line():
         },
     }  # fmt: skip
     line_list = module.render_block("summary", results).splitlines()
-    assert len(line_list) == 5
+    assert len(line_list) == 4
     assert line_list[2].endswith("| 9 right, 1 left to a person, 0 wrong |")
     assert line_list[3].endswith("(7 Word contracts, Contracts) | 6 of 7 |")
-    assert line_list[4].endswith("| 74% with both searches, 67% by keyword |")
+    line_list = module.render_block("search_summary", results).splitlines()
+    assert "888 questions, QASPER, dev" in line_list[0]
+    assert line_list[2:4] == ["| Keyword and vector combined | 74% |", "| Vector | 72% |"]
+    assert line_list[4:] == ["| Combined, then reranked | 70% |", "| Keyword | 67% |"]
     # a number of the test questions stands in front of one that choices were made on
     test = {**results["paper_search_dev"]["metrics"]}
     test["dataset"] = {"name": "QASPER", "split": "test", "used": 900}
-    block = module.render_block("summary", {**results, "paper_search_test": {"metrics": test}})
+    both = {**results, "paper_search_test": {"metrics": test}}
+    block = module.render_block("search_summary", both)
     assert "900 questions, QASPER, test" in block and "888" not in block
 
 
