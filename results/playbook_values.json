@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "run_id": "2026-12-30T03-29-59Z_playbook_values",
+  "git_sha": "2f2b4bb",
+  "timestamp_utc": "2026-12-30T03:29:59Z",
+  "config_path": "configs/eval/playbook.yaml",
+  "config_sha256": "37b4ae319e66c9ec57709a588a026915294e81131ed58960fac21ce6b8a76e33",
+  "environment": {
+    "python": "3.11.9",
+    "packages": {
+      "qdrant-client": "1.19.1",
+      "fastembed": "0.9.0",
+      "sentence-transformers": "6.1.0",
+      "torch": "2.14.1",
+      "transformers": "5.19.0",
+      "langgraph": "1.2.15",
+      "ragas": "0.4.3",
+      "groq": "1.7.0",
+      "pymupdf4llm": "1.28.2"
+    },
+    "hardware": "Darwin arm64, arm, MPS"
+  },
+  "metrics": {
+    "dataset": {
+      "name": "CUAD v1",
+      "license": "CC BY 4.0",
+      "split": "validation",
+      "file_sha256": "4da237bec677bf5b02212d523857cd57a801adde60e8021de063c8cc06823720",
+      "contracts": 82,
+      "companies": 77
+    },
+    "types": {
+      "Governing Law": {
+        "clauses": 68,
+        "right": {
+          "count": 67,
+          "value": 0.9852941176470589,
+          "low": 0.9212902687183916,
+          "high": 0.9973993164238933
+        },
+        "left_to_a_person": {
+          "count": 1,
+          "value": 0.014705882352941176,
+          "low": 0.0026006835761068076,
+          "high": 0.07870973128160869
+        },
+        "wrong": {
+          "count": 0,
+          "value": 0.0,
+          "low": 3.469446951953614e-18,
+          "high": 0.053471336520070495
+        },
+        "without_one_plain_value": 5
+      },
+      "Notice Period To Terminate Renewal": {
+        "clauses": 20,
+        "right": {
+          "count": 20,
+          "value": 1.0,
+          "low": 0.8388748419471808,
+          "high": 1.0
+        },
+        "left_to_a_person": {
+          "count": 0,
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.16112515805281927
+        },
+        "wrong": {
+          "count": 0,
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.16112515805281927
+        },
+        "without_one_plain_value": 1
+      },
+      "Renewal Term": {
+        "clauses": 30,
+        "right": {
+          "count": 27,
+          "value": 0.9,
+          "low": 0.7437891742081593,
+          "high": 0.9654001112526658
+        },
+        "left_to_a_person": {
+          "count": 3,
+          "value": 0.1,
+          "low": 0.034599888747334204,
+          "high": 0.2562108257918408
+        },
+        "wrong": {
+          "count": 0,
+          "value": 0.0,
+          "low": 1.3877787807814457e-17,
+          "high": 0.11351339317396869
+        },
+        "without_one_plain_value": 5
+      }
+    },
+    "all": {
+      "clauses": 118,
+      "right": {
+        "count": 114,
+        "value": 0.9661016949152542,
+        "low": 0.9160723989651733,
+        "high": 0.9867401663528403
+      },
+      "left_to_a_person": {
+        "count": 4,
+        "value": 0.03389830508474576,
+        "low": 0.013259833647159602,
+        "high": 0.0839276010348266
+      },
+      "wrong": {
+        "count": 0,
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0315283390224943
+      }
+    },
+    "confidence": 0.95
+  },
+  "notes": "The passages are those that people marked, so this measures the rules of the playbook check and not the clause model. A clause is left to a person when the check reads no value or several. Intervals are Wilson intervals over clauses."
+}

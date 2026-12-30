@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "run_id": "2026-12-30T03-30-49Z_word_changes",
+  "git_sha": "2f2b4bb",
+  "timestamp_utc": "2026-12-30T03:30:49Z",
+  "config_path": "configs/eval/word_changes.yaml",
+  "config_sha256": "3aea5382dd347ce8b782b6961114781de22db46314d87217c874e56938b2cac7",
+  "environment": {
+    "python": "3.11.9",
+    "packages": {
+      "qdrant-client": "1.19.1",
+      "fastembed": "0.9.0",
+      "sentence-transformers": "6.1.0",
+      "torch": "2.14.1",
+      "transformers": "5.19.0",
+      "langgraph": "1.2.15",
+      "ragas": "0.4.3",
+      "groq": "1.7.0",
+      "pymupdf4llm": "1.28.2"
+    },
+    "hardware": "Darwin arm64, arm, MPS"
+  },
+  "metrics": {
+    "dataset": {
+      "name": "RedlineBench",
+      "license": "CC BY 4.0"
+    },
+    "seed": 20260101,
+    "contracts": 112,
+    "edits": 1344,
+    "tracked": 1171,
+    "commented": 173,
+    "written": 112,
+    "with_changes_of_others": 105,
+    "undone_to_the_original": 112,
+    "other_parts_unchanged": 112
+  },
+  "notes": "The edits are random, so this measures the writer and not the suggestions. A change counts as undone when the main part has the same elements, attributes, and words as the original once it is rejected. The writer itself also checks that the accepted text is the intended one, and gives no file otherwise."
+}

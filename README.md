@@ -59,6 +59,16 @@ often it reads the value that people wrote down for a clause. A clause with no v
 is left to a person.
 
 <!-- results:playbook_values:start -->
+CUAD v1, 82 validation contracts from 77 companies. Intervals are 95% (Wilson).
+
+| Clause type and value | Clauses | Right | Left to a person | Wrong |
+|---|---|---|---|---|
+| Governing law, the place | 68 | 67, 98.5% (92.1% to 99.7%) | 1, 1.5% (0.3% to 7.9%) | 0, 0.0% (0.0% to 5.3%) |
+| Notice to stop a renewal, the length | 20 | 20, 100.0% (83.9% to 100.0%) | 0, 0.0% (0.0% to 16.1%) | 0, 0.0% (0.0% to 16.1%) |
+| Renewal, the length | 30 | 27, 90.0% (74.4% to 96.5%) | 3, 10.0% (3.5% to 25.6%) | 0, 0.0% (0.0% to 11.4%) |
+| All | 118 | 114, 96.6% (91.6% to 98.7%) | 4, 3.4% (1.3% to 8.4%) | 0, 0.0% (0.0% to 3.2%) |
+
+Run `2026-12-30T03-29-59Z_playbook_values`, commit `2f2b4bb`, config `configs/eval/playbook.yaml` (sha256 `37b4ae319e66`), Darwin arm64, arm, MPS.
 <!-- results:playbook_values:end -->
 
 The passages are those that people marked, so the table measures the rules and not the model that
@@ -71,6 +81,18 @@ the original, and nothing else in the file may change. This is measured with ran
 contracts.
 
 <!-- results:word_changes:start -->
+RedlineBench, 112 Word contracts, 105 of them with tracked changes of other people.
+
+| Measure | Result |
+|---|---|
+| Random edits | 1344 |
+| Written as tracked changes | 1171 |
+| Written as comments | 173 |
+| Contracts written | 112 of 112 |
+| Rejecting the changes gives the original | 112 of 112 |
+| Every other part of the file is unchanged | 112 of 112 |
+
+Run `2026-12-30T03-30-49Z_word_changes`, commit `2f2b4bb`, config `configs/eval/word_changes.yaml` (sha256 `3aea5382dd34`), Darwin arm64, arm, MPS.
 <!-- results:word_changes:end -->
 
 Where a change would touch one of somebody else, a link, or a field, the file gets a comment with the
