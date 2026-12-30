@@ -1,0 +1,26 @@
+# The public demo page: one finished review of a public contract, without a server and without the
+# model. `scripts/export_demo.py` reads the contract once and writes the data of the page.
+version: 1
+
+# From the validation split of CUAD: the clause model has not learned from this contract.
+contract:
+  file:
+    url: "https://huggingface.co/datasets/theatticusproject/cuad/resolve/a3c393f5d103fd0c516374e4fdff676c8176dcb1/CUAD_v1/full_contract_pdf/Part_II/Commercial%20Contracts%20%28Part%20II-A%29/Outsourcing/BNLFINANCIALCORP_03_30_2007-EX-10.8-OUTSOURCING%20AGREEMENT.PDF"
+    sha256: "906cb15e60f4796fcaee54112956397cd7a06975b14659381e17f6e88d0d3743"  # pragma: allowlist secret
+  data_dir: "data/cuad"
+  name: "Outsourcing Agreement"
+  # the reviewer works for the customer and enters these names, as in the program
+  we: "BNL"
+  they: "VIP"
+
+# what the page says about where the contract comes from
+source:
+  parties: "Virtual Item Processing Systems, Inc. (VIP) and Brokers National Life Assurance Company (BNL)"
+  filing: "BNL Financial Corp., exhibit 10.8, filed with the SEC on March 30, 2007"
+  dataset: "CUAD v1"
+  dataset_url: "https://www.atticusprojectai.org/cuad"
+  publisher: "The Atticus Project"
+  license: "CC BY 4.0"
+  license_url: "https://creativecommons.org/licenses/by/4.0/"
+
+output: "web/demo/review.json"

@@ -12,7 +12,7 @@ RUN := uv run --frozen
 COMPOSE := docker compose
 
 .PHONY: setup lint format typecheck test test-integration test-e2e record-e2e up down logs demo \
-	contracts contracts-screen contracts-types test-web \
+	contracts contracts-screen contracts-types test-web demo-page demo-data \
 	backfill index ingest rebuild rollback scheduler retrieval-set review-set prepare-review references \
 	paper-search eval-retrieval eval-answers eval-serving eval-ingest eval-embedder eval-demo \
 	embedder-pairs embedder-negatives embedder-train embedder-push train-embedder \
@@ -83,6 +83,14 @@ contracts-types:
 test-web: web/node_modules
 	npm --prefix web run check
 	npm --prefix web test
+
+# builds the public demo page and serves it on this computer
+demo-page: web/node_modules
+	npm --prefix web run demo
+
+# reads the contract of the demo again: MERIDIAN_CLAUSE_MODEL=<folder> make demo-data
+demo-data:
+	$(RUN) --extra contracts python scripts/export_demo.py
 
 # ============= Corpus and index =============
 

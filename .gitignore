@@ -63,6 +63,7 @@ data/eval_results/*
 # Node, and the built review screen, which `make contracts-screen` puts into the package
 node_modules/
 /src/meridian/contracts/ui/
+/web/dist-demo/
 
 # Prefect local state
 .prefect/

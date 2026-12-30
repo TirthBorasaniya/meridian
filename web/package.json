@@ -11,6 +11,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:demo": "tsc --noEmit && vite build --config vite.demo.config.ts",
+    "demo": "npm run build:demo && vite preview --config vite.demo.config.ts",
     "check": "biome check . && tsc --noEmit",
     "format": "biome check --write .",
     "test": "vitest run"
