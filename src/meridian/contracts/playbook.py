@@ -15,18 +15,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from meridian.common.config import VersionedConfig
 from meridian.contracts.findings import Finding, State
 from meridian.contracts.places import GROUP_DICT, PLACE_SET
-from meridian.contracts.values import (
-    Duration,
-    read_notice_periods,
-    read_places,
-    read_renewal_terms,
-    without_parents_of,
-)
+from meridian.contracts.values import Duration, read_lengths, read_places, without_parents_of
 
 # ============= Constants =============
 
 LENGTH_PATTERN = re.compile(r"(\d+) (day|week|month|year)s?")
-READER_DICT = {"renewal term": read_renewal_terms, "notice period": read_notice_periods}
 
 # ============= Playbook file =============
 
@@ -156,7 +149,7 @@ def lengths_in(
     """Return the lengths in the passages of one clause by days, or None when one is not clear."""
     length_dict: dict[int, Duration] = {}
     for text in text_list:
-        reading = READER_DICT[reads](text)
+        reading = read_lengths(reads, text)
         if reading is None:
             return None
         length_dict |= {length.days: length for length in reading}

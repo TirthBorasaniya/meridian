@@ -12,9 +12,8 @@ from meridian.contracts.playbook import Outcome, Playbook, Position, check
 from meridian.contracts.values import (
     Duration,
     number_of_words,
-    read_notice_periods,
+    read_lengths,
     read_places,
-    read_renewal_terms,
 )
 
 pytestmark = pytest.mark.unit
@@ -89,7 +88,7 @@ def test_the_place_is_the_one_whose_law_governs(text, expected):
     ],
 )
 def test_notice_periods(text, expected):
-    assert {str(item) for item in read_notice_periods(text) or ()} == expected
+    assert {str(item) for item in read_lengths("notice period", text) or ()} == expected
 
 
 @pytest.mark.parametrize(
@@ -111,7 +110,7 @@ def test_notice_periods(text, expected):
     ],
 )
 def test_renewal_terms(text, expected):
-    assert {str(item) for item in read_renewal_terms(text) or ()} == expected
+    assert {str(item) for item in read_lengths("renewal term", text) or ()} == expected
 
 
 @pytest.mark.parametrize(
@@ -123,12 +122,12 @@ def test_renewal_terms(text, expected):
     ],
 )
 def test_a_length_that_is_not_clear_is_not_read(text):
-    assert read_notice_periods(text) is None
+    assert read_lengths("notice period", text) is None
 
 
 def test_a_length_in_two_units_is_not_cut_short():
     text = "renewed for an additional four (4) years and six (6) months"
-    assert read_renewal_terms(text) is None
+    assert read_lengths("renewal term", text) is None
 
 
 @pytest.mark.parametrize(
@@ -137,8 +136,9 @@ def test_a_length_in_two_units_is_not_cut_short():
 def test_padded_text_does_not_slow_a_reader_down(filler):
     text = "law, notice of 30" + filler * 5_000 + "days"
     began = time.perf_counter()
-    for read in (read_places, read_notice_periods, read_renewal_terms):
-        read(text)
+    read_places(text)
+    for reads in ("notice period", "renewal term"):
+        read_lengths(reads, text)
     assert time.perf_counter() - began < 2.0
 
 

@@ -13,6 +13,9 @@ US_STATE_LIST = [
     "Puerto Rico",
 ]  # fmt: skip
 
+# these call themselves a commonwealth and not a state
+COMMONWEALTH_SET = {"Kentucky", "Massachusetts", "Pennsylvania", "Puerto Rico", "Virginia"}
+
 CANADIAN_PROVINCE_LIST = [
     "Alberta", "British Columbia", "Manitoba", "New Brunswick", "Newfoundland and Labrador",
     "Nova Scotia", "Ontario", "Prince Edward Island", "Quebec", "Saskatchewan",
