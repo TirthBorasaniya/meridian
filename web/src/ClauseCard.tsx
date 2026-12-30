@@ -7,12 +7,14 @@ interface CardProps {
   clause: ReviewClause;
   selected: string | null;
   canDecide: boolean;
+  hasNotes: boolean;
   onShow: (place: string) => void;
   onDecide: OnDecide;
 }
 
 /** One clause type: the verdict, the passages, our position, the change, and the decision. */
-export function ClauseCard({ clause, selected, canDecide, onShow, onDecide }: CardProps) {
+export function ClauseCard(props: CardProps) {
+  const { clause, selected, canDecide, hasNotes, onShow, onDecide } = props;
   const isSelected = clause.places.some((place) => place.id === selected);
   const headingId = `heading-${clause.clause.replaceAll(" ", "-")}`;
   return (
@@ -45,7 +47,7 @@ export function ClauseCard({ clause, selected, canDecide, onShow, onDecide }: Ca
         <p className="missing">If it is missing: {clause.if_missing}</p>
       )}
       <Position clause={clause} />
-      {canDecide && <Decision clause={clause} onDecide={onDecide} />}
+      {canDecide && <Decision clause={clause} hasNotes={hasNotes} onDecide={onDecide} />}
     </article>
   );
 }

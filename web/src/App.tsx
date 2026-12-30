@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { listContracts } from "./api";
+import { listContracts, serverApi } from "./api";
+import { Changes } from "./Changes";
 import { ReviewScreen } from "./ReviewScreen";
 import type { ContractList, ContractSummary } from "./types";
 import { Upload } from "./Upload";
 import { usePolled } from "./usePolled";
-import { isOpen, progressWords } from "./words";
+import { dateWords, isOpen, progressWords } from "./words";
 
 const goesOn = (list: ContractList) => list.contracts.some((item) => isOpen(item.progress));
 
@@ -71,7 +72,14 @@ export function App() {
       </nav>
       <main>
         {shownId ? (
-          <ReviewScreen key={shownId} id={shownId} onChange={refresh} />
+          <ReviewScreen
+            key={shownId}
+            id={shownId}
+            api={serverApi}
+            origin={(review) => `Uploaded on ${dateWords(review.uploaded)}`}
+            top={(review, onReview) => <Changes review={review} onReview={onReview} />}
+            onChange={refresh}
+          />
         ) : (
           <div className="empty">
             {list && (

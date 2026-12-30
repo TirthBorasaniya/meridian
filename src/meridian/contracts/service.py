@@ -120,15 +120,16 @@ class ContractService:
         summary, document = self._summary(row), self._store.document(contract_id)
         answer_list = self._store.answers(contract_id, row.model_sha256)
         guess = guess_parties(document.text, self.playbook.names)
+        parties = Parties(row.parties.we or guess.we, row.parties.they or guess.they)
         return Case(
             row=row,
             summary=summary,
             document=document,
             answer_list=answer_list,
             assessment_list=assess(
-                summary, row, document, answer_list, self.config.clauses, self.playbook
+                summary, row, document, answer_list, self.config.clauses, self.playbook, parties
             ),
-            parties=Parties(row.parties.we or guess.we, row.parties.they or guess.they),
+            parties=parties,
             decision_dict=self._store.decisions(contract_id),
             playbook=self.playbook,
         )
@@ -228,9 +229,23 @@ class ContractService:
         return self._summary(self._row(contract_id))
 
     def set_parties(self, contract_id: str, parties: Parties) -> Review:
-        """Store what the contract calls the parties; an empty name is guessed again."""
+        """
+        Store what the contract calls the parties; an empty name is guessed again.
+
+        The names tell whose right a passage is about. So an accepted suggestion that is not made
+        under the new names has to be decided again.
+        """
         self._row(contract_id)
         self._store.set_parties(contract_id, parties)
+        case = self._case(contract_id)
+        for item in case.assessment_list:
+            decision = case.decision_dict.get(item.position.clause)
+            if decision is None or decision.choice != Choice.ACCEPT or case.is_outdated(decision):
+                continue
+            proposal = item.proposal
+            if proposal is None or not proposal.o_suggested or proposal.edit != decision.edit:
+                # a decision without a playbook counts as made under another one
+                self._store.add_decision(contract_id, replace(decision, playbook_sha256=""))
         return self.review(contract_id)
 
     def decide(
@@ -266,8 +281,9 @@ class ContractService:
         if item.proposal is None:
             raise NotDecidableError("This contract is not read to the end yet.")
         edit = None if choice == Choice.REJECT else _edit_of(case, item.proposal, choice, text)
+        own = case.smallest(edit) if edit else None
         for other, taken in case.accepted().items():
-            if edit is not None and other != clause and edit.overlaps(taken):
+            if own is not None and other != clause and own.overlaps(taken):
                 title = self.playbook.position_for(other).title
                 raise NotDecidableError(PROBLEM_OVERLAP.format(title=title))
         self._store.add_decision(

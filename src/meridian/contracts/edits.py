@@ -6,7 +6,7 @@ is hard to read.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from typing import Literal
 
@@ -108,11 +108,39 @@ def changed_words(old: str, new: str) -> list[Hunk]:
     ]
 
 
+def _hunks_of(old: str, new: str) -> list[Hunk]:
+    """Return the replaced words; words that are only added behind a text strike nothing of it."""
+    if old and old != new and new.startswith(old):
+        return [Hunk(len(old), len(old), new[len(old) :])]
+    return changed_words(old, new)
+
+
+def smallest(edit: Edit, old: str) -> Edit:
+    """
+    Return an edit that covers only the words it changes, so that two can share a passage.
+
+    `old` is the text that the edit replaces. An edit stays as it is when the smaller one would
+    strike other words.
+    """
+    hunk_list = [] if edit.o_paragraph else _hunks_of(old, edit.text)
+    if not hunk_list:
+        return edit
+    start, end = hunk_list[0].start, hunk_list[-1].end
+    text = edit.text[start : len(edit.text) - (len(old) - end)]
+    found = [
+        Hunk(hunk.start + start, hunk.end + start, hunk.text)
+        for hunk in changed_words(old[start:end], text)
+    ]
+    if found != hunk_list:
+        return edit
+    return replace(edit, start=edit.start + start, end=edit.start + end, text=text)
+
+
 def segments_of(old: str, new: str) -> list[Segment]:
     """Return the old text with its changes, as a reader of the Word file sees it."""
     segment_list: list[Segment] = []
     position = 0
-    for hunk in changed_words(old, new):
+    for hunk in _hunks_of(old, new):
         for kind, text in (
             ("kept", old[position : hunk.start]),
             ("deleted", old[hunk.start : hunk.end]),

@@ -9,6 +9,7 @@ window.CSS.escape ??= (value: string) => value.replace(/["\\]/g, "\\$&");
 
 afterEach(() => {
   cleanup();
+  vi.mocked(Element.prototype.scrollIntoView).mockClear();
   window.location.hash = "";
   vi.unstubAllGlobals();
   vi.useRealTimers();

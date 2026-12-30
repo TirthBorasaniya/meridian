@@ -120,7 +120,9 @@ function Names({ id, parties, onReview }: NamesProps) {
         ))}
       </datalist>
       {isChanged && <button type="submit">Save names</button>}
-      <p className="hint">Our wording uses these names. Check that they are the right way round.</p>
+      <p className="hint">
+        The suggestions depend on these names. Check that they are the right way round.
+      </p>
       {error && (
         <p role="alert" className="problem">
           {error}

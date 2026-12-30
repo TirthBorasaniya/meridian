@@ -1,16 +1,25 @@
-import { useCallback, useMemo, useRef, useState } from "react";
-import { decide, getReview } from "./api";
-import { Changes } from "./Changes";
+import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import type { ReviewApi } from "./api";
 import { ClauseCard } from "./ClauseCard";
 import { ContractText, type PlaceInfo } from "./ContractText";
+import { acceptedEdits, keyOf, withChanges } from "./redline";
 import type { Review } from "./types";
 import { usePolled } from "./usePolled";
-import { dateWords, isOpen, progressWords, timeWords } from "./words";
+import { isOpen, progressWords, timeWords } from "./words";
 
 interface Props {
   id: string;
+  api: ReviewApi;
+  /** Where the contract comes from; it stands under its name. */
+  origin: (review: Review) => ReactNode;
+  /** What the changes have in common; it stands above the clauses. */
+  top: (review: Review, onReview: (review: Review) => void) => ReactNode;
+  /** What stands below the clauses. */
+  bottom?: ReactNode;
+  /** Whether the reviewer can write a note about a clause. */
+  hasNotes?: boolean;
   /** Called when the contract changed, so that the list can follow. */
-  onChange: () => void;
+  onChange?: () => void;
 }
 
 const goesOn = (review: Review) => isOpen(review.progress);
@@ -22,8 +31,9 @@ function reveal(element: Element | null | undefined) {
 }
 
 /** One contract: its text on one side, and what was found on the other. */
-export function ReviewScreen({ id, onChange }: Props) {
-  const load = useCallback(() => getReview(id), [id]);
+export function ReviewScreen(props: Props) {
+  const { id, api, origin, top, bottom, hasNotes = true, onChange } = props;
+  const load = useCallback(() => api.getReview(id), [api, id]);
   const { value: review, error, setValue } = usePolled(load, goesOn);
   const [selected, setSelected] = useState<string | null>(null);
   const screen = useRef<HTMLDivElement>(null);
@@ -38,6 +48,11 @@ export function ReviewScreen({ id, onChange }: Props) {
     return known;
   }, [review]);
 
+  const paragraphs = useMemo(
+    () => (review ? withChanges(review.paragraphs, acceptedEdits(review.clauses)) : []),
+    [review],
+  );
+
   const showInText = useCallback((place: string) => {
     setSelected(place);
     reveal(screen.current?.querySelector(`[data-places~="${CSS.escape(place)}"]`));
@@ -49,6 +64,19 @@ export function ReviewScreen({ id, onChange }: Props) {
     requestAnimationFrame(() => reveal(screen.current?.querySelector(".card.selected")));
   }, []);
 
+  /** Shows an accepted change in the contract, where that does not take the clause away. */
+  const showChange = (next: Review, name: string) => {
+    const edit = next.clauses.find((clause) => clause.clause === name)?.decision?.edit;
+    if (!edit || !window.matchMedia?.("(min-width: 761px)").matches) return;
+    const words = edit.segments.find((segment) => segment.kind !== "kept")?.text ?? "";
+    requestAnimationFrame(() => {
+      const paragraph = screen.current?.querySelector(`[data-paragraph="${keyOf(edit)}"]`);
+      // a paragraph can be longer than the window, and it can have several changes
+      const changed = [...(paragraph?.querySelectorAll("ins, del") ?? [])];
+      reveal(changed.find((mark) => words.startsWith(mark.textContent ?? " ")) ?? paragraph);
+    });
+  };
+
   if (review === null) {
     return (
       <p className="empty" role="status">
@@ -59,10 +87,11 @@ export function ReviewScreen({ id, onChange }: Props) {
   const decided = review.clauses.length - review.open;
   return (
     <div className="review" ref={screen}>
-      <section className="text" aria-label="Contract text">
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls it */}
+      <section className="text" aria-label="Contract text" tabIndex={0}>
         <header>
           <h2>{review.name}</h2>
-          <p className="meta">Uploaded on {dateWords(review.uploaded)}</p>
+          <p className="meta">{origin(review)}</p>
           <ReadingState review={review} />
           {error && (
             <p role="alert" className="problem">
@@ -76,7 +105,7 @@ export function ReviewScreen({ id, onChange }: Props) {
           ))}
         </header>
         <ContractText
-          paragraphs={review.paragraphs}
+          paragraphs={paragraphs}
           places={places}
           selected={selected}
           onPick={showCard}
@@ -91,17 +120,20 @@ export function ReviewScreen({ id, onChange }: Props) {
               : progressWords(review)}
           </p>
         </header>
-        {review.progress === "done" && <Changes review={review} onReview={setValue} />}
+        {review.progress === "done" && top(review, setValue)}
         {review.clauses.map((clause) => (
           <ClauseCard
             key={clause.clause}
             clause={clause}
             selected={selected}
             canDecide={review.progress === "done"}
+            hasNotes={hasNotes}
             onShow={showInText}
             onDecide={async (choice, note, text) => {
-              setValue(await decide(id, clause.clause, choice, note, text));
-              onChange();
+              const next = await api.decide(id, clause.clause, choice, note, text);
+              setValue(next);
+              onChange?.();
+              showChange(next, clause.clause);
             }}
           />
         ))}
@@ -119,6 +151,7 @@ export function ReviewScreen({ id, onChange }: Props) {
         <p className="meta">
           Compared with version {review.playbook_version} of “{review.playbook}”.
         </p>
+        {bottom}
       </section>
     </div>
   );

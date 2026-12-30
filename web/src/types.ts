@@ -71,8 +71,10 @@ export interface ReviewClause {
   unacceptable: string;
   wording: string;
   if_missing: string;
-  change_where: string;
+  target: ReviewTarget | null;
   old: string;
+  offer: string;
+  refusal: string;
   suggestion: ReviewEdit | null;
   needs_names: boolean;
   decision: ReviewDecision | null;
@@ -88,6 +90,9 @@ export interface ReviewDecision {
 
 export interface ReviewEdit {
   where: string;
+  paragraph: number;
+  start: number;
+  new_paragraph: boolean;
   text: string;
   segments: ReviewSegment[];
   hints: string[];
@@ -122,6 +127,13 @@ export interface ReviewPlace {
 export interface ReviewSegment {
   kind: "kept" | "deleted" | "inserted";
   text: string;
+}
+
+export interface ReviewTarget {
+  where: string;
+  paragraph: number;
+  start: number;
+  new_paragraph: boolean;
 }
 
 export type State = "waiting" | "found" | "unsure" | "not_found" | "not_checked";

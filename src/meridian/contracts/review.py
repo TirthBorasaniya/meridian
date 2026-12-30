@@ -14,9 +14,9 @@ from typing import Literal
 from pydantic import BaseModel
 
 from meridian.contracts.document import ContractDocument, Paragraph
-from meridian.contracts.edits import Edit, segments_of
+from meridian.contracts.edits import Edit, segments_of, smallest
 from meridian.contracts.findings import Answer, Finding, State, finding_of
-from meridian.contracts.parties import Parties, acting_names, fill_names, needs_names
+from meridian.contracts.parties import Parties, acting_names, all_names, fill_names, needs_names
 from meridian.contracts.playbook import Outcome, Playbook, Position, Verdict, check
 from meridian.contracts.reading import is_read
 from meridian.contracts.store import ContractRow, DecisionRow
@@ -98,10 +98,18 @@ class ReviewSegment(BaseModel):
     text: str
 
 
-class ReviewEdit(BaseModel):
-    """New words for a place of the contract, and how they look in the Word file."""
+class ReviewTarget(BaseModel):
+    """The place of a change: words from a character of a paragraph on, or a new one behind it."""
 
     where: str
+    paragraph: int
+    start: int
+    new_paragraph: bool
+
+
+class ReviewEdit(ReviewTarget):
+    """New words for a place of the contract, and how they look in the Word file."""
+
     text: str
     segments: list[ReviewSegment]
     # what the reviewer has to know about it
@@ -153,8 +161,11 @@ class ReviewClause(BaseModel):
     wording: str
     if_missing: str
     # where a change goes and the words that stand there now; a new paragraph replaces none
-    change_where: str
+    target: ReviewTarget | None
     old: str
+    # our wording for this place, or why there is none; both are empty when nothing has to change
+    offer: str
+    refusal: str
     suggestion: ReviewEdit | None
     # the suggestion waits for the names of the parties
     needs_names: bool
@@ -290,10 +301,18 @@ class Case:
         """Return an edit with the names of the parties in it."""
         return replace(edit, text=fill_names(edit.text, self.parties))
 
+    def old_text(self, edit: Edit) -> str:
+        """Return the words that an edit replaces."""
+        return "" if edit.o_paragraph else self.document.text[edit.start : edit.end]
+
+    def smallest(self, edit: Edit) -> Edit:
+        """Return an edit with the names of the parties, cut to the words that it changes."""
+        return smallest(self.named(edit), self.old_text(edit))
+
     def accepted(self) -> dict[str, Edit]:
         """Return the changes that a reviewer accepted or wrote, by clause type."""
         return {
-            item.position.clause: self.named(decision.edit)
+            item.position.clause: self.smallest(decision.edit)
             for item in self.assessment_list
             if (decision := self.decision_dict.get(item.position.clause))
             and decision.edit
@@ -308,9 +327,11 @@ def assess(
     answer_list: Sequence[tuple[Answer, float]],
     clause_list: Sequence[str],
     playbook: Playbook,
+    parties: Parties,
 ) -> list[Assessment]:
     """Compare a contract with the playbook and look for changes, one clause type at a time."""
     o_stopped = summary.progress in {Progress.FAILED, Progress.NOT_CHECKED}
+    names = all_names(document.text, parties)
     result = []
     for clause in clause_list:
         own_list = [answer for answer, _ in answer_list if answer.clause == clause]
@@ -321,7 +342,7 @@ def assess(
         verdict = check(position, finding, document.text)
         # a later part of the contract can still change what was found
         o_done = summary.progress == Progress.DONE
-        proposal = propose(position, finding, verdict, document) if o_done else None
+        proposal = propose(position, finding, verdict, document, names) if o_done else None
         result.append(Assessment(position, finding, verdict, proposal))
     return result
 
@@ -337,18 +358,29 @@ def _change_where(document: ContractDocument, edit: Edit) -> str:
     return f"New paragraph after {named}"
 
 
+def _target_of(document: ContractDocument, edit: Edit) -> ReviewTarget:
+    """Return the place of an edit as the screen finds it."""
+    index = max(document.index_at(max(edit.end - 1, 0) if edit.o_paragraph else edit.start), 0)
+    return ReviewTarget(
+        where=_change_where(document, edit),
+        paragraph=index,
+        start=0 if edit.o_paragraph else edit.start - document.paragraphs[index].start,
+        new_paragraph=edit.o_paragraph,
+    )
+
+
 def _shown_edit(
     case: Case, word: WordFile | None, edit: Edit, hint_list: Sequence[str] = ()
 ) -> ReviewEdit:
     """Return an edit as the screen shows it."""
     named = case.named(edit)
-    old = "" if edit.o_paragraph else case.document.text[edit.start : edit.end]
-    o_comment = word is not None and not is_trackable(word, named)
+    o_comment = word is not None and not is_trackable(word, case.smallest(edit))
     return ReviewEdit(
-        where=_change_where(case.document, edit),
+        **_target_of(case.document, edit).model_dump(),
         text=named.text,
         segments=[
-            ReviewSegment(kind=item.kind, text=item.text) for item in segments_of(old, named.text)
+            ReviewSegment(kind=item.kind, text=item.text)
+            for item in segments_of(case.old_text(edit), named.text)
         ],
         hints=[*hint_list, *([HINT_COMMENT] if o_comment else [])],
     )
@@ -374,8 +406,12 @@ def _shown_clause(
         unacceptable=position.unacceptable,
         wording=fill_names(position.wording, case.parties),
         if_missing=position.if_missing,
-        change_where=_change_where(case.document, edit) if edit else "",
-        old=case.document.text[edit.start : edit.end] if edit and not edit.o_paragraph else "",
+        target=_target_of(case.document, edit) if edit else None,
+        old=case.old_text(edit) if edit else "",
+        offer=case.named(edit).text
+        if edit and proposal and (proposal.o_suggested or proposal.o_ready)
+        else "",
+        refusal=proposal.refusal if proposal else "",
         suggestion=_shown_edit(case, word, proposal.edit, proposal.hint_list)
         if proposal and o_suggested
         else None,

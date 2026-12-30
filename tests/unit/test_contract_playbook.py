@@ -25,13 +25,14 @@ NOTICE_RULE = {
     "standard_at_most": "60 days",
     "fallback_at_most": "90 days",
 }
+SIDE = {"reads": "who gives notice against a renewal", "offer_for": ["both"], "otherwise": "x"}
 
 
 def position(rule: dict | None = None) -> Position:
     text_dict = dict.fromkeys(
         ("clause", "title", "standard", "fallback", "unacceptable", "wording", "if_missing"), "x"
     )
-    return Position.model_validate({**text_dict, "rule": rule})
+    return Position.model_validate({**text_dict, "rule": rule, "side": SIDE})
 
 
 def verdict(rule: dict | None, *passage_list: str):
@@ -241,6 +242,17 @@ def test_the_sample_playbook_has_a_position_for_every_checked_type(repo_root):
 def test_a_mistake_in_a_rule_is_named(rule, message):
     with pytest.raises(ValidationError, match=message):
         position(rule)
+
+
+def test_a_wording_about_a_right_names_its_side(repo_root):
+    item = position().model_dump()
+    with pytest.raises(ValidationError, match="for whose right or duty"):
+        Position.model_validate({**item, "side": None})
+    # nobody owns the law of a place
+    assert Position.model_validate({**item, "side": None, "rule": PLACE_RULE}).side is None
+    for mistake in ({"reads": "who pays"}, {"offer_for": []}, {"offer_for": ["us"]}):
+        with pytest.raises(ValidationError):
+            Position.model_validate({**item, "side": {**SIDE, **mistake}})
 
 
 def test_a_clause_type_has_one_position():

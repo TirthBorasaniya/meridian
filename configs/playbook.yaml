@@ -5,9 +5,16 @@
 # `rule` lets the code decide. It handles lists of places and lengths of time, and it decides only
 # when the passage names exactly one value. A position without a rule is always left to a person.
 #
-# A `wording` can say {we} and {they}; both become the names that the contract uses. With
-# `add_if_missing`, the wording is proposed as a new paragraph when a contract has no such clause.
-version: 2
+# `side` tells whose right or duty a clause is about. The passage is read first, a change is offered
+# only `offer_for` these sides, and `otherwise` tells the reviewer why there is none. When it is not
+# clear whose right it is, nothing is offered.
+#
+# A `wording` can say {we} and {they}; both become the names that the contract uses. It is added
+# behind the passage and strikes nothing, so write it in a way that can only help us: it adds to
+# the rights that we have and gives no complete list of them. Only the wording about the governing
+# law takes the place of a passage. For a contract without the clause,
+# `add_if_missing` says "suggest", "allow" (when the reviewer adds a clause), or "never".
+version: 3
 name: "Sample playbook for buying software and services"
 
 # what contracts call each side; it tells which of the two names in a contract is ours
@@ -37,7 +44,7 @@ positions:
       This Agreement is governed by the laws of the State of Delaware, without regard to its
       conflict of laws rules.
     if_missing: "Add our wording. Without it, a court decides which law applies."
-    add_if_missing: true
+    add_if_missing: "suggest"
 
   - clause: "Renewal Term"
     title: "Renewal"
@@ -49,6 +56,10 @@ positions:
       reads: "renewal term"
       standard_at_most: "12 months"
       fallback_at_most: "24 months"
+    side:
+      reads: "who may renew"
+      offer_for: ["they", "both"]
+      otherwise: "The renewal is our choice here, so a shorter one would take something from us."
     wording: >-
       After the initial term, this Agreement renews for successive terms of twelve (12) months each,
       unless either party gives notice of non-renewal.
@@ -64,32 +75,49 @@ positions:
       reads: "notice period"
       standard_at_most: "60 days"
       fallback_at_most: "90 days"
+    side:
+      reads: "who gives notice against a renewal"
+      offer_for: ["we", "both"]
+      otherwise: "Only the supplier gives this notice, so a shorter one would be worse for us."
     wording: >-
-      Either party may prevent a renewal by written notice at least thirty (30) days before the end
-      of the then-current term.
+      {we} may prevent a renewal by written notice at least thirty (30) days before the end of the
+      then-current term.
     if_missing: "Check whether the contract renews by itself. If it does, add our wording."
+    add_if_missing: "allow"
 
   - clause: "Termination For Convenience"
     title: "Ending the contract without cause"
     standard: "We may end the contract without cause with at most 30 days' notice."
     fallback: "Both parties may, and the supplier has to give at least 90 days' notice."
     unacceptable: "Only the supplier may end the contract without cause."
+    side:
+      reads: "who may end the contract"
+      offer_for: ["we", "they", "both"]
+      ours_if_notice_over: "30 days"
+      otherwise: "We can already end the contract with 30 days' notice or less."
     wording: >-
-      {we} may terminate this Agreement for convenience at any time by giving thirty (30) days'
-      written notice. {they} will refund prepaid fees for the time after termination.
+      In addition to any right it already has, {we} may terminate this Agreement for convenience at
+      any time by giving thirty (30) days' written notice. {they} will also refund the fees that {we}
+      has prepaid for the time after termination.
     if_missing: "Ask for our wording when the term is longer than 12 months."
+    add_if_missing: "allow"
 
   - clause: "Anti-Assignment"
     title: "Assignment"
-    standard: "Neither party may assign without consent, except to an affiliate or a buyer of its business."
-    fallback: "Consent is needed in every case and may not be unreasonably withheld."
+    standard: "The supplier needs our consent to assign. We may assign to an affiliate or a buyer of our business."
+    fallback: "Both parties need consent in every case, and it may not be unreasonably withheld."
     unacceptable: "The supplier may assign freely, or we may not assign at all."
+    side:
+      reads: "who needs consent to assign"
+      offer_for: ["we", "both"]
+      otherwise: "Only the supplier needs consent here, so there is nothing to ask for."
     wording: >-
-      Neither party may assign this Agreement without the prior written consent of the other party,
-      which may not be unreasonably withheld, except to an affiliate or to a successor to all or
-      substantially all of its business.
+      In no case may {they} assign this Agreement without {we}'s prior written consent; stricter
+      limits on {they} stay in force. In addition to any right it already has, {we} may assign it
+      without consent to an affiliate or to a successor to all or substantially all of {we}'s
+      business.
     if_missing: "Add our wording. Without it, the supplier may be free to transfer the contract."
-    add_if_missing: true
+    add_if_missing: "suggest"
 
   - clause: "Cap On Liability"
     title: "Liability cap"
@@ -98,10 +126,15 @@ positions:
       protection, and indemnities.
     fallback: "The cap is at least the fees of 12 months, with the same exceptions."
     unacceptable: "The cap is lower, or it also covers those exceptions."
+    side:
+      reads: "whose liability is capped"
+      offer_for: ["they", "both"]
+      otherwise: "Only our own liability is capped here. A wording about caps could only help the supplier."
     wording: >-
-      Except for breaches of confidentiality or data protection obligations and for indemnification
-      obligations, each party's total liability under this Agreement will not exceed the fees paid
-      and payable in the twenty-four (24) months before the claim.
+      For {they}, this cap is at least the fees paid and payable in the twenty-four (24) months
+      before the claim. In addition to all claims that this cap already leaves out, it does not
+      apply to {they}'s breaches of confidentiality or data protection obligations or to its
+      indemnification obligations.
     if_missing: "Check our own exposure. Without a cap, the liability of both parties is not limited."
 
   - clause: "Audit Rights"
@@ -109,9 +142,14 @@ positions:
     standard: "An audit of our records needs 30 days' notice and happens at most once a year."
     fallback: "An audit needs at least 10 business days' notice."
     unacceptable: "Audits without notice, or at our cost when nothing is found."
+    side:
+      reads: "who may audit"
+      offer_for: ["they", "both"]
+      otherwise: "This is our own right to audit the supplier. Our wording limits audits of us."
     wording: >-
-      {they} may audit {we}'s records about its use of the services at most once a year, during
-      business hours, at {they}'s cost, and with at least thirty (30) days' written notice.
+      Where this Agreement allows an audit of {we}, it takes place at most once a year, during
+      business hours, at {they}'s cost, and with at least thirty (30) days' written notice. Any
+      better protection that {we} already has stays in force.
     if_missing: "No change needed. Ask for a right to audit the supplier when it handles personal data."
 
   - clause: "Insurance"
@@ -119,7 +157,13 @@ positions:
     standard: "The supplier keeps liability cover of at least $1,000,000 per claim and proves it on request."
     fallback: "The supplier confirms in writing that it keeps the cover that is usual in its business."
     unacceptable: "We have to insure risks of the supplier."
+    side:
+      reads: "who has to insure"
+      offer_for: ["we", "both"]
+      otherwise: "The supplier has to insure already. Compare its cover with our position."
     wording: >-
-      During the term, {they} will maintain commercial general liability insurance of at least
-      $1,000,000 per occurrence and will send {we} a certificate of insurance on request.
+      In addition to any other cover in this Agreement, {they} will maintain commercial general
+      liability insurance of at least $1,000,000 per occurrence during the term and will send {we} a
+      certificate of insurance on request.
     if_missing: "Ask for our wording when the supplier works on our premises or handles our data."
+    add_if_missing: "allow"

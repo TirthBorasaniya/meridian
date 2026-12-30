@@ -156,8 +156,8 @@ describe("decisions", () => {
     await user.click(within(renewal).getByRole("button", { name: "Change" }));
     const other = within(renewal).getByLabelText("New words for Renewal");
     expect(other).toHaveValue("It renews every year");
-    await user.click(within(renewal).getByRole("button", { name: "Use our wording" }));
-    expect(other).toHaveValue("The approved wording.");
+    // where our wording is not offered, the editor does not hand it out either
+    expect(within(renewal).queryByRole("button", { name: "Use our wording" })).toBeNull();
     await user.clear(other);
     expect(renewal).toHaveTextContent("the whole passage is deleted");
     await user.click(within(renewal).getByRole("button", { name: "Cancel" }));
@@ -186,6 +186,59 @@ describe("decisions", () => {
       `${DELAWARE.text}!`,
     );
     expect(within(law).getByLabelText("Note about Governing law")).toHaveValue("Mine");
+  });
+
+  it("says why our wording is not offered", async () => {
+    open();
+    const renewal = await card("Renewal");
+    expect(renewal).toHaveTextContent("The renewal is our choice here.");
+    expect(within(renewal).queryByRole("button", { name: "Accept" })).not.toBeInTheDocument();
+  });
+
+  it("shows an accepted change in the contract", async () => {
+    const { user } = open(sampleReview(), {
+      [DECISIONS]: () => [201, decidedReview({ edit: DELAWARE })],
+    });
+    const text = await screen.findByRole("region", { name: "Contract text" });
+    expect(text.querySelector("del, ins")).toBeNull();
+    await user.click(within(await card("Governing law")).getByRole("button", { name: "Accept" }));
+    await waitFor(() => expect(within(text).getByText("Texas").tagName).toBe("DEL"));
+    expect(within(text).getByText("Delaware").tagName).toBe("INS");
+    expect(text).toHaveTextContent("𝔎 The laws of the State of TexasDelaware apply.");
+  });
+
+  it.each([
+    ["leads to the words that changed where the text stands beside the clauses", true],
+    ["stays at the clause where the text stands below it", false],
+  ])("%s", async (_name, isWide) => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: isWide && query.includes("min-width"),
+    }));
+    const { user } = open(sampleReview(), {
+      [DECISIONS]: () => [201, decidedReview({ edit: DELAWARE })],
+    });
+    await user.click(within(await card("Governing law")).getByRole("button", { name: "Accept" }));
+    await screen.findByText(/Saved on/);
+    await new Promise((done) => requestAnimationFrame(done));
+    const scrolled = vi.mocked(Element.prototype.scrollIntoView).mock.contexts as Element[];
+    expect(scrolled.map((element) => element.textContent)).toEqual(isWide ? ["Texas"] : []);
+  });
+
+  it("keeps the new words in sight behind a long passage that is struck", async () => {
+    const review = sampleReview();
+    const law = review.clauses[0];
+    const struck = `Start ${"middle ".repeat(80)}end.`;
+    if (law) {
+      const segments = [
+        { kind: "deleted" as const, text: struck },
+        { kind: "inserted" as const, text: "New words." },
+      ];
+      law.suggestion = { ...DELAWARE, segments };
+    }
+    open(review);
+    const shown = within(await card("Governing law")).getByText(/^Start/);
+    expect(shown).toHaveTextContent(/^Start (middle )+…( ?middle)+ end\.$/);
+    expect(shown.textContent?.length).toBeLessThan(200);
   });
 
   it("asks again after the playbook changed", async () => {

@@ -9,7 +9,7 @@
   --on-accent: light-dark(#ffffff, #10202f);
   --mark: light-dark(#fff0b3, #54471a);
   --mark-on: light-dark(#ffd75e, #7d6717);
-  --unsure: light-dark(#a86a00, #e0a94a);
+  --unsure: light-dark(#8a5600, #e0a94a);
   --good: light-dark(#1b6241, #8fd6b1);
   --good-back: light-dark(#e1f2e8, #1c3a2b);
   --care: light-dark(#7a4d00, #f0c677);
@@ -413,7 +413,8 @@ progress {
 }
 
 .reason,
-.missing {
+.missing,
+.refusal {
   font-size: 14px;
 }
 
@@ -441,6 +442,15 @@ progress {
   justify-content: space-between;
   color: var(--muted);
   font-size: 12.5px;
+}
+
+/* a passage leads to its place in the contract */
+.quote .where {
+  color: var(--accent);
+}
+
+.quote:hover .where {
+  text-decoration: underline;
 }
 
 .tag {
@@ -507,12 +517,14 @@ progress {
   white-space: pre-wrap;
 }
 
-.change ins {
+.change ins,
+.contract ins {
   background: var(--good-back);
   color: var(--good);
 }
 
-.change del {
+.change del,
+.contract del {
   background: var(--bad-back);
   color: var(--bad);
 }
@@ -597,10 +609,33 @@ progress {
     grid-template: "bar" auto "rail" auto "main" minmax(0, 1fr) / minmax(0, 1fr);
   }
 
+  /* the contracts stand in one row, so that the text keeps the height of the window */
   .rail {
-    max-height: 200px;
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 12px;
+    overflow: visible;
     border-right: 0;
     border-bottom: 1px solid var(--line);
+  }
+
+  .rail ul {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  .entry {
+    max-width: 220px;
+  }
+
+  .upload {
+    flex: none;
+  }
+
+  .upload .hint {
+    display: none;
   }
 
   .review {
@@ -612,10 +647,6 @@ progress {
   .app {
     display: block;
     height: auto;
-  }
-
-  .rail {
-    max-height: none;
   }
 
   .review {

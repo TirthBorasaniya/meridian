@@ -9,6 +9,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from meridian.contracts.playbook import SideNames
+from meridian.contracts.rights import PartyNames
 
 # ============= Constants =============
 
@@ -29,6 +30,9 @@ THING_SET = {
 # "Receiving Party" is a role that both can have, and "Party A" is a name
 ROLE_PATTERN = re.compile(r"(?:^|\s)(?:party|parties)$", re.IGNORECASE)
 NAME_PATTERN = re.compile(r"\{(we|they)\}")
+# (the "Client", "GiantCo", or "Owner") gives three names to one party
+BRACKET_PATTERN = re.compile(r"\(([^()]{2,200})\)")
+QUOTED_PATTERN = re.compile(r"[\"\u201c]([A-Z][^\"\u201c\u201d]{0,60}?),?[\"\u201d]")
 MAX_KNOWN_NAMES = 6
 MIN_ACTS = 2
 # what stands in a wording as long as a name is not known
@@ -86,6 +90,30 @@ def guess_parties(text: str, side_names: SideNames) -> Parties:
             for name in ((we_list or rest_list or [""])[0], (they_list or rest_list or [""])[0])
         )
     )
+
+
+def all_names(text: str, parties: Parties) -> PartyNames:
+    """Return every name of both parties: the one in use, and those defined along with it."""
+    group_list = [
+        [name for name in QUOTED_PATTERN.findall(match[1]) if not ROLE_PATTERN.search(name)]
+        for match in BRACKET_PATTERN.finditer(text)
+    ]
+
+    def core(name: str) -> str:
+        return re.sub(r"^the ", "", name, flags=re.IGNORECASE)
+
+    def names_of(name: str, other: str) -> tuple[str, ...]:
+        if not name:
+            return ()
+        found = [core(name)]
+        for group in group_list:
+            known_set = {item.lower() for item in group}
+            # ("Client" and "Supplier", together the "Parties") names both
+            if core(name).lower() in known_set and core(other).lower() not in known_set:
+                found += group
+        return tuple(dict.fromkeys(found))
+
+    return PartyNames(names_of(parties.we, parties.they), names_of(parties.they, parties.we))
 
 
 def fill_names(text: str, parties: Parties) -> str:

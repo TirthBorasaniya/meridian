@@ -12,8 +12,15 @@ function clause(value: Partial<ReviewClause> & Pick<ReviewClause, "clause">): Re
     unacceptable: "What we refuse.",
     wording: "The approved wording.",
     if_missing: "Add our wording.",
-    change_where: value.places?.[0]?.where ?? "New paragraph after Section 2",
+    target: {
+      where: value.places?.[0]?.where ?? "New paragraph after Section 2",
+      paragraph: 2,
+      start: 0,
+      new_paragraph: !value.places,
+    },
     old: value.places?.[0]?.quote ?? "",
+    offer: "",
+    refusal: "",
     suggestion: null,
     needs_names: false,
     decision: null,
@@ -27,6 +34,10 @@ const RENEWAL = "It renews every year";
 /** The suggestion for the governing law. */
 export const DELAWARE: ReviewEdit = {
   where: "Section 1.1",
+  paragraph: 1,
+  // behind a letter that a string counts twice
+  start: 2,
+  new_paragraph: false,
   text: "The laws of the State of Delaware apply.",
   segments: [
     { kind: "kept", text: "The laws of the State of " },
@@ -92,12 +103,14 @@ export function sampleReview(change: Partial<Review> = {}): Review {
         outcome: "fallback",
         reason: "Texas is on the fallback list (any US state).",
         places: [{ id: "0-20", quote: LAW, where: "Section 1.1", sure: true }],
+        offer: DELAWARE.text,
         suggestion: DELAWARE,
       }),
       clause({
         clause: "Renewal Term",
         title: "Renewal",
         places: [{ id: "1-60", quote: RENEWAL, where: "Section 2", sure: true }],
+        refusal: "The renewal is our choice here.",
       }),
       clause({
         clause: "Notice",
@@ -117,6 +130,7 @@ export function sampleReview(change: Partial<Review> = {}): Review {
         state: "not_found",
         outcome: "confirm_missing",
         reason: "The model found no such clause. Check that it is missing.",
+        offer: "Insurance. The approved wording.",
       }),
     ],
     parties: { we: "Customer", they: "Acme", known: ["Acme", "Customer", "Agent"] },

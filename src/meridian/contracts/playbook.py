@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from meridian.common.config import VersionedConfig
 from meridian.contracts.findings import Finding, State
 from meridian.contracts.places import GROUP_DICT, PLACE_SET
+from meridian.contracts.rights import Question, Side
 from meridian.contracts.values import Duration, read_lengths, read_places, without_parents_of
 
 # ============= Constants =============
@@ -70,6 +71,29 @@ class LengthRule(BaseModel):
         return self
 
 
+class SideRule(BaseModel):
+    """
+    For whose right or duty a change is offered.
+
+    A wording that limits a right of the other party would take the same right away from us. So the
+    passage is read first, and nothing is offered when it does not say clearly whose right it is.
+    """
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+    reads: Question
+    offer_for: list[Side] = Field(min_length=1)
+    # we have the right already, and our wording gives more only if it takes a longer notice now
+    ours_if_notice_over: Duration | None = None
+    # what the reviewer reads when the right belongs to another side
+    otherwise: str
+
+    @field_validator("ours_if_notice_over", mode="before")
+    @classmethod
+    def _length(cls, value: object) -> object:
+        return None if value is None else _parse_length(value)
+
+
 class SideNames(BaseModel):
     """Words that contracts use for each side, such as "Customer" and "Supplier"."""
 
@@ -91,9 +115,11 @@ class Position(BaseModel):
     unacceptable: str
     # approved wording to propose; {we} and {they} stand for the names in the contract
     wording: str
-    # what to do when the contract has no such clause, and whether to propose the wording then
+    # what to do when the contract has no such clause, and what our wording is for then: it is
+    # suggested, or it is there when the reviewer adds a clause, or it only fits an existing one
     if_missing: str
-    add_if_missing: bool = False
+    add_if_missing: Literal["suggest", "allow", "never"] = "never"
+    side: SideRule | None = None
     rule: Annotated[PlaceRule | LengthRule, Field(discriminator="kind")] | None = None
 
     @field_validator("wording")
@@ -102,6 +128,13 @@ class Position(BaseModel):
         if any(match[1] is None for match in BRACE_PATTERN.finditer(value)):
             raise ValueError("a wording can use {we} and {they} and no other braces")
         return value
+
+    @model_validator(mode="after")
+    def _known_side(self) -> "Position":
+        # the law of a place is nobody's right; every other wording helps one side only
+        if self.side is None and not isinstance(self.rule, PlaceRule):
+            raise ValueError("tell with `side` for whose right or duty a change is offered")
+        return self
 
 
 class Playbook(VersionedConfig):

@@ -7,10 +7,12 @@ import pytest
 
 from meridian.common.config import load_config
 from meridian.contracts.document import read_contract
+from meridian.contracts.edits import segments_of
 from meridian.contracts.findings import Finding, Place, State
 from meridian.contracts.parties import Parties, acting_names, fill_names, guess_parties, needs_names
 from meridian.contracts.playbook import Playbook, Position, check
 from meridian.contracts.review import Choice
+from meridian.contracts.rights import PartyNames
 from meridian.contracts.store import MIGRATION_LIST, ContractStore
 from meridian.contracts.suggestions import Proposal, place_for_new_clause, propose
 from meridian.contracts.word import open_word
@@ -71,7 +73,12 @@ def test_a_wording_with_other_braces_is_refused(repo_root):
 # ============= Proposals =============
 
 
-def proposal_for(book: Playbook, clause: str, data: bytes, *quote_list: str, o_sure=True):
+NAMES = PartyNames(("Customer",), ("Supplier",))
+
+
+def proposal_for(
+    book: Playbook, clause: str, data: bytes, *quote_list: str, o_sure=True, names=NAMES
+):
     """Return the text of a contract and the proposal for a clause with these passages."""
     document = read_contract(data, 100_000, 10)
     place_list = []
@@ -81,13 +88,14 @@ def proposal_for(book: Playbook, clause: str, data: bytes, *quote_list: str, o_s
         place_list.append(Place(start, start + len(quote), o_sure))
     state = (State.FOUND if o_sure else State.UNSURE) if place_list else State.NOT_FOUND
     position, finding = book.position_for(clause), Finding(clause, state, tuple(place_list))
-    proposal = propose(position, finding, check(position, finding, document.text), document)
+    verdict = check(position, finding, document.text)
+    proposal = propose(position, finding, verdict, document, names)
     assert isinstance(proposal, Proposal)
     return document.text, proposal
 
 
 def test_a_value_outside_the_standard_is_all_that_changes(playbook):
-    quote = "Notice is due ninety (90) days before the end of the term."
+    quote = "Customer gives notice ninety (90) days before the end of the term."
     text, proposal = proposal_for(
         playbook,
         "Notice Period To Terminate Renewal",
@@ -96,7 +104,7 @@ def test_a_value_outside_the_standard_is_all_that_changes(playbook):
     )
     assert proposal.o_suggested
     assert text[proposal.edit.start : proposal.edit.end] == quote
-    assert proposal.edit.text == "Notice is due sixty (60) days before the end of the term."
+    assert proposal.edit.text == "Customer gives notice sixty (60) days before the end of the term."
 
 
 def test_a_value_that_stays_in_the_same_paragraph_is_pointed_out(playbook):
@@ -110,6 +118,7 @@ def test_a_value_that_stays_in_the_same_paragraph_is_pointed_out(playbook):
     )
     assert "sixty (60) days" in proposal.edit.text
     assert proposal.hint_list == (
+        "The change applies to both parties.",
         "The paragraph also says 3 months in another place. Check whether that has to change too.",
     )
     quote = "The laws of Texas apply, and the courts of Austin, Texas have jurisdiction."
@@ -117,11 +126,16 @@ def test_a_value_that_stays_in_the_same_paragraph_is_pointed_out(playbook):
     assert "also says Texas in another place" in proposal.hint_list[0]
 
 
-def test_a_value_that_cannot_change_alone_gets_the_approved_wording(playbook):
+def test_the_law_of_another_country_gives_way_to_the_approved_wording(playbook):
     quote = "This contract is governed by the laws of England."
     _, proposal = proposal_for(playbook, "Governing Law", word_file(paragraph(quote)), quote)
     assert proposal.o_suggested
     assert proposal.edit.text == playbook.position_for("Governing Law").wording
+    # the wording would strike what else is settled there
+    quote = "The laws of England apply, and Supplier accepts the courts of London."
+    _, proposal = proposal_for(playbook, "Governing Law", word_file(paragraph(quote)), quote)
+    assert not proposal.o_suggested
+    assert "settles more than the law" in proposal.refusal
 
 
 def test_what_meets_the_standard_or_is_unsure_gets_no_suggestion(playbook):
@@ -129,31 +143,147 @@ def test_what_meets_the_standard_or_is_unsure_gets_no_suggestion(playbook):
     data = word_file(paragraph(quote))
     for o_sure in (True, False):
         _, proposal = proposal_for(playbook, "Governing Law", data, quote, o_sure=o_sure)
-        assert not proposal.o_suggested
+        assert (proposal.o_suggested, proposal.refusal) == (False, "")
         # a change of the reviewer starts from the words of the contract
         assert proposal.edit.text == quote
 
 
-def test_a_wording_replaces_only_what_the_model_found(playbook):
-    first, second, third = "No assignment.", "It would be void.", "Assignment needs consent."
-    data = word_file(
-        numbered(f"Heading. {first} {second} Other words. ", 0) + numbered(f"See: {third}", 0)
-    )
-    text, proposal = proposal_for(playbook, "Anti-Assignment", data, first, second, third)
-    # neighbours are one passage, and the words around them stay
-    assert text[proposal.edit.start : proposal.edit.end] == f"{first} {second}"
-    assert proposal.hint_list == (
-        "The clause also stands in Section 2. This change does not touch it there.",
-    )
+# ============= Whose right it is =============
+
+# per clause type a passage for each side; our wording is offered where the last value is true
+SIDE_LIST = [
+    ("Termination For Convenience", "Supplier may terminate this Agreement at any time.", True),
+    ("Termination For Convenience", "Either party may terminate it with 90 days' notice.", True),
+    ("Termination For Convenience", "Customer may terminate it with six months' notice.", True),
+    ("Termination For Convenience", "Customer may terminate it with ten days' notice.", False),
+    ("Termination For Convenience", "Either party may terminate it with 30 days' notice.", False),
+    ("Termination For Convenience", "Customer may terminate this Agreement at any time.", False),
+    ("Anti-Assignment", "Customer may not assign it without Supplier's consent.", True),
+    ("Anti-Assignment", "Neither party may assign it without consent.", True),
+    ("Anti-Assignment", "Supplier may not assign it without Customer's consent.", False),
+    ("Cap On Liability", "Supplier's liability will not exceed the fees of one year.", True),
+    ("Cap On Liability", "Each party's liability will not exceed the fees of one year.", True),
+    ("Cap On Liability", "Customer's liability will not exceed the fees of one year.", False),
+    ("Cap On Liability", "Neither party is liable for lost profits.", False),
+    ("Audit Rights", "Supplier may audit the records of Customer.", True),
+    ("Audit Rights", "Each party may audit the other.", True),
+    ("Audit Rights", "Customer may audit the records of Supplier.", False),
+    ("Audit Rights", "An audit takes place once a year.", False),
+    ("Insurance", "Customer shall maintain insurance.", True),
+    ("Insurance", "Each party shall maintain insurance.", True),
+    ("Insurance", "Supplier shall maintain insurance.", False),
+]
 
 
-def test_a_passage_over_two_paragraphs_changes_in_one(playbook):
-    data = word_file(paragraph("No assignment is allowed without consent:") + paragraph("ever."))
-    whole = "No assignment is allowed without consent:\n\never."
-    text, proposal = proposal_for(playbook, "Anti-Assignment", data, whole)
-    assert text[proposal.edit.start : proposal.edit.end].startswith("No assignment")
-    assert "\n" not in text[proposal.edit.start : proposal.edit.end]
-    assert proposal.hint_list
+@pytest.mark.parametrize(("clause", "quote", "o_offered"), SIDE_LIST)
+def test_our_wording_is_offered_only_where_it_helps_us(playbook, clause, quote, o_offered):
+    text, proposal = proposal_for(
+        playbook, clause, word_file(paragraph(f"First. {quote} Last.")), quote
+    )
+    edit = proposal.edit
+    assert proposal.o_suggested == o_offered
+    if o_offered:
+        # it stands behind the passage, and no word of the contract is struck
+        assert edit.text == f"{quote} {playbook.position_for(clause).wording}"
+        assert [item.kind for item in segments_of(quote, edit.text)] == ["kept", "inserted"]
+    else:
+        assert edit.text == text[edit.start : edit.end] == quote
+        assert proposal.refusal
+
+
+def test_the_reason_tells_what_is_not_clear(playbook):
+    quote = "The records are audited once a year."
+    data = word_file(paragraph(quote))
+    _, proposal = proposal_for(playbook, "Audit Rights", data, quote)
+    assert proposal.refusal == ("It is not clear who may audit here, so nothing is offered.")
+    _, proposal = proposal_for(playbook, "Audit Rights", data, quote, names=PartyNames())
+    assert proposal.refusal.startswith("Enter the names of the parties at the top.")
+
+
+@pytest.mark.parametrize(
+    ("clause", "quote", "reason"),
+    [
+        # a longer renewal and a longer notice can also be good for us
+        ("Renewal Term", "Customer may renew it for an additional three (3) years.", "our choice"),
+        ("Notice Period To Terminate Renewal",
+         "Supplier may stop the renewal with 180 days' notice.", "worse for us"),
+        ("Renewal Term", "It is extended by an additional three (3) years.", "who may renew"),
+        ("Renewal Term", "It renews automatically.", "one clear length"),
+        ("Renewal Term", "It renews for additional five (5) year terms, until one party gives "
+         "notice before the end of such five-year term.", "says 5 years in another way"),
+        # shorter, it would also shorten our own warning
+        ("Notice Period To Terminate Renewal", "Either party may end it with 120 days' notice.",
+         "who gives notice against a renewal"),
+    ],
+)  # fmt: skip
+def test_a_value_changes_only_where_that_helps_us(playbook, clause, quote, reason):
+    _, proposal = proposal_for(playbook, clause, word_file(paragraph(quote)), quote)
+    assert not proposal.o_suggested
+    assert proposal.edit.text == quote
+    assert reason in proposal.refusal
+
+
+def test_a_wording_goes_behind_the_sentence_that_a_passage_is_part_of(playbook):
+    rest = "but Acme, Inc. can demand 60 days of notice."
+    whole = f"General. Customer shall not assign it without consent, {rest} More follows."
+    text, proposal = proposal_for(
+        playbook, "Anti-Assignment", word_file(paragraph(whole)), "not assign it without consent"
+    )
+    # the passage alone does not say who is bound
+    assert proposal.o_suggested
+    old, added = proposal.edit.text.split(rest)
+    assert text[proposal.edit.start : proposal.edit.end] == old + rest
+    assert added == f" {playbook.position_for('Anti-Assignment').wording}"
+
+
+def test_a_wording_goes_behind_the_last_item_of_a_list(playbook):
+    item_list = ["Customer shall maintain:", "insurance for fire;", "insurance for theft."]
+    data = word_file("".join(paragraph(item) for item in item_list) + paragraph("Other"))
+    quote = "Customer shall maintain:\n\ninsurance for fire;"
+    text, proposal = proposal_for(playbook, "Insurance", data, quote)
+    assert text[proposal.edit.start : proposal.edit.end] == "insurance for theft."
+    assert proposal.o_suggested
+    data = word_file(paragraph("Customer shall maintain insurance for fire;") + paragraph("and."))
+    quote = "Customer shall maintain insurance for fire;"
+    text, proposal = proposal_for(playbook, "Insurance", data, quote)
+    assert text[proposal.edit.start : proposal.edit.end] == "and."
+    data = word_file(paragraph(quote) + paragraph("other;"))
+    _, proposal = proposal_for(playbook, "Insurance", data, quote)
+    assert "a list without an end" in proposal.refusal
+
+
+def test_the_cap_of_the_other_party_is_found_behind_a_passage_that_ends_early(playbook):
+    start = "Supplier is not liable for lost profits"
+    theirs = f"{start}, and its liability to Customer will not exceed the fees of one year."
+    ours = "The liability of Customer will not exceed the fees of one year."
+    theirs = theirs.replace("its liability", "the liability of Supplier")
+    data = word_file(paragraph(ours) + paragraph(f"{theirs} More follows."))
+    text, proposal = proposal_for(playbook, "Cap On Liability", data, ours, start)
+    assert text[proposal.edit.start : proposal.edit.end] == theirs
+    assert "For {they}, this cap is at least" in proposal.edit.text
+    # the next sentence is another matter
+    data = word_file(paragraph(f"{start}. {ours}"))
+    _, proposal = proposal_for(playbook, "Cap On Liability", data, start)
+    assert "names no amount as a cap" in proposal.refusal
+
+
+def test_our_right_elsewhere_keeps_our_wording_away(playbook):
+    theirs, ours = (
+        "Supplier may terminate it at any time.",
+        "Customer may terminate it with five days' notice.",
+    )
+    data = word_file(paragraph(theirs) + paragraph(ours))
+    _, proposal = proposal_for(playbook, "Termination For Convenience", data, theirs, ours)
+    assert "already end the contract" in proposal.refusal
+    # an audit of us is limited, also where we may audit them in another place
+    theirs, ours = "Supplier may audit Customer.", "Customer may audit Supplier at any time."
+    data = word_file(paragraph(theirs) + paragraph(ours))
+    text, proposal = proposal_for(playbook, "Audit Rights", data, theirs, ours)
+    assert proposal.o_suggested
+    assert text[proposal.edit.start : proposal.edit.end] == theirs
+
+
+# ============= Clauses that are missing =============
 
 
 def test_a_missing_clause_is_proposed_only_where_the_playbook_asks(playbook):
@@ -163,8 +293,13 @@ def test_a_missing_clause_is_proposed_only_where_the_playbook_asks(playbook):
     assert law.edit.text.startswith("Governing law. This Agreement is governed by")
     assert text[: law.edit.end].endswith("Notices.")
     _, insurance = proposal_for(playbook, "Insurance", data)
-    assert not insurance.o_suggested
-    assert insurance.edit.text.startswith("Insurance. During the term, {they} will")
+    assert (insurance.o_suggested, insurance.o_ready) == (False, True)
+    assert insurance.edit.text.startswith("Insurance. In addition to any other cover")
+    # a new clause about audits or caps would only bring them up
+    for clause in ("Audit Rights", "Cap On Liability", "Renewal Term"):
+        _, proposal = proposal_for(playbook, clause, data)
+        assert (proposal.o_suggested, proposal.o_ready) == (False, False)
+        assert proposal.edit.text == f"{playbook.position_for(clause).title}."
 
 
 GENERAL = [numbered("General terms", 0), numbered("Notices are in writing.", 1)]
@@ -256,7 +391,13 @@ def test_only_accepted_words_reach_the_word_file(client):
     assert client.get(url).status_code == 409
     assert review["file"]["changes"] == 0
     law = clause_of(review, "Governing Law")
-    assert law["change_where"] == "Section 1.1"
+    place = law["suggestion"]
+    assert law["target"] == {name: place[name] for name in law["target"]}
+    assert place["where"] == "Section 1.1"
+    paragraph_text = "".join(piece["text"] for piece in review["paragraphs"][1]["pieces"])
+    assert (place["paragraph"], place["new_paragraph"]) == (1, False)
+    kept = "".join(item["text"] for item in place["segments"] if item["kind"] != "inserted")
+    assert paragraph_text[place["start"] :] == kept == LAW
     assert [(item["kind"], item["text"]) for item in law["suggestion"]["segments"]][1:3] == [
         ("deleted", "Ohio"), ("inserted", "Delaware"),
     ]  # fmt: skip
@@ -278,7 +419,7 @@ def test_only_accepted_words_reach_the_word_file(client):
     assert word.document.text.endswith(text)
     # nothing in the file tells what we think
     comments = word.package.read("word/comments.xml").decode()
-    assert "Governing law (playbook version 2)" in comments
+    assert "Governing law (playbook version 3)" in comments
     assert note not in comments and "fallback" not in comments
     # the same decisions give the same file
     assert client.get(url).content == answer.content
@@ -326,6 +467,41 @@ def test_two_changes_of_the_same_words_are_refused(client):
         client, review["id"], notice["clause"], Choice.ACCEPT, notice["suggestion"]["text"]
     )
     assert answer.status_code == 201
+
+
+def test_changes_in_one_passage_go_into_the_file_together(client):
+    review = uploaded(client)
+    for clause in ("Renewal Term", "Notice Period To Terminate Renewal"):
+        words = clause_of(review, clause)["suggestion"]["text"]
+        assert decide(client, review["id"], clause, Choice.ACCEPT, words).status_code == 201
+    text = open_word(client.get(f"/v1/contracts/{review['id']}/word").content).document.text
+    assert "for twelve (12) month terms unless notice is given sixty (60) days before." in text
+
+
+def test_our_wording_reaches_the_file_behind_the_passage(open_client):
+    duty = "Customer shall maintain insurance for the machines."
+    client = open_client(FakeClauseModel({"Insurance": sentences_with("insurance")}))
+    review = uploaded(client, word_file(paragraph(f"{duty} It is in dollars.") + paragraph(ACTS)))
+    insurance = clause_of(review, "Insurance")
+    assert insurance["offer"] == insurance["suggestion"]["text"]
+    assert [item["kind"] for item in insurance["suggestion"]["segments"]] == ["kept", "inserted"]
+    decide(client, review["id"], "Insurance", Choice.ACCEPT, insurance["offer"])
+    answer = client.get(f"/v1/contracts/{review['id']}/word")
+    word = open_word(answer.content)
+    text = word.document.text
+    assert f"{duty} In addition to any other cover in this Agreement, Acme will" in text
+    # nothing of the contract is struck
+    assert b"<w:del " not in word.package.read("word/document.xml")
+
+    # with the names the other way round, the duty is theirs, and our wording has no place there
+    url = f"/v1/contracts/{review['id']}/parties"
+    after = client.put(url, json={"we": "Acme", "they": "Customer"}).json()
+    insurance = clause_of(after, "Insurance")
+    assert (insurance["suggestion"], insurance["offer"]) == (None, "")
+    assert insurance["refusal"].startswith("The supplier has to insure already.")
+    assert insurance["decision"]["outdated"]
+    assert (after["file"]["changes"], after["open"]) == (0, 4)
+    assert client.get("/v1/contracts").json()["contracts"][0]["open"] == 4
 
 
 def test_corrected_names_reach_the_wording(client, playbook):

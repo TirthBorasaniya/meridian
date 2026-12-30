@@ -7,6 +7,19 @@ import type {
   Review,
 } from "./types";
 
+/** What the screen of one contract needs. The demo page answers this without a server. */
+export interface ReviewApi {
+  getReview: (id: string) => Promise<Review>;
+  /** Saves a decision. `text` holds the new words, and nothing when the contract stays as it is. */
+  decide: (
+    id: string,
+    clause: string,
+    choice: Choice,
+    note: string,
+    text: string,
+  ) => Promise<Review>;
+}
+
 /** An answer of the server that is no success. The message is written for the reviewer. */
 export class ApiError extends Error {}
 
@@ -43,9 +56,13 @@ export function listContracts(): Promise<ContractList> {
   return call();
 }
 
-export function getReview(id: string): Promise<Review> {
-  return call(pathOf(id));
-}
+export const serverApi: ReviewApi = {
+  getReview: (id) => call(pathOf(id)),
+  decide: (id, clause, choice, note, text) => {
+    const body: DecisionRequest = { clause, choice, note, text };
+    return send("POST", `${pathOf(id)}/decisions`, body);
+  },
+};
 
 export function uploadContract(file: File): Promise<ContractSummary> {
   // a header holds only plain characters, so the name is encoded
@@ -54,18 +71,6 @@ export function uploadContract(file: File): Promise<ContractSummary> {
     headers: { "X-File-Name": encodeURIComponent(file.name) },
     body: file,
   });
-}
-
-/** Saves a decision. `text` holds the new words, and nothing when the contract stays as it is. */
-export function decide(
-  id: string,
-  clause: string,
-  choice: Choice,
-  note: string,
-  text: string,
-): Promise<Review> {
-  const body: DecisionRequest = { clause, choice, note, text };
-  return send("POST", `${pathOf(id)}/decisions`, body);
 }
 
 export function setParties(id: string, names: PartiesRequest): Promise<Review> {

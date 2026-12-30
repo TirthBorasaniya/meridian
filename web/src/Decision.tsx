@@ -6,11 +6,12 @@ export type OnDecide = (choice: Choice, note: string, text: string) => Promise<v
 
 interface Props {
   clause: ReviewClause;
+  hasNotes: boolean;
   onDecide: OnDecide;
 }
 
 /** The suggested change of one clause, and what the reviewer makes of it. */
-export function Decision({ clause, onDecide }: Props) {
+export function Decision({ clause, hasNotes, onDecide }: Props) {
   const saved = clause.decision;
   const current = saved?.outdated ? null : saved;
   const [note, setNote] = useState(saved?.note ?? "");
@@ -39,6 +40,7 @@ export function Decision({ clause, onDecide }: Props) {
     <fieldset className="decision" disabled={busy}>
       <legend>{legendOf(clause, current?.edit ?? null)}</legend>
       {draft === null && shown && <Change edit={shown} />}
+      {draft === null && !shown && clause.refusal && <p className="refusal">{clause.refusal}</p>}
       {draft === null ? (
         <div className="choices">
           {suggestion && (
@@ -54,7 +56,9 @@ export function Decision({ clause, onDecide }: Props) {
           <button
             type="button"
             aria-pressed={isPressed("change")}
-            onClick={() => setDraft(shown?.text ?? (clause.old || ourWords(clause)))}
+            onClick={() =>
+              setDraft(shown?.text ?? (clause.offer || clause.old || `${clause.title}. `))
+            }
           >
             {suggestion || !isNew ? "Change" : "Add a clause"}
           </button>
@@ -77,14 +81,21 @@ export function Decision({ clause, onDecide }: Props) {
       {clause.needs_names && draft === null && !current && (
         <p className="hint">To accept it, enter the names of the parties at the top.</p>
       )}
-      <textarea
-        aria-label={`Note about ${clause.title}`}
-        placeholder="Note for us; it is not in the Word file"
-        rows={1}
-        maxLength={2000}
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-      />
+      {error && (
+        <p role="alert" className="problem">
+          {error}
+        </p>
+      )}
+      {hasNotes && (
+        <textarea
+          aria-label={`Note about ${clause.title}`}
+          placeholder="Note for us; it is not in the Word file"
+          rows={1}
+          maxLength={2000}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      )}
       {current && note.trim() !== current.note && draft === null && (
         <button
           type="button"
@@ -97,13 +108,8 @@ export function Decision({ clause, onDecide }: Props) {
       {saved && (
         <p className="saved">
           {saved.outdated
-            ? `Decided on ${dateWords(saved.decided)}. The playbook or the model has changed since, so please decide again.`
+            ? `Decided on ${dateWords(saved.decided)}. The names, the playbook, or the model have changed since, so please decide again.`
             : `Saved on ${dateWords(saved.decided)}.`}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="problem">
-          {error}
         </p>
       )}
     </fieldset>
@@ -119,11 +125,6 @@ function legendOf(clause: ReviewClause, decided: ReviewEdit | null): string {
     : "Suggested change";
 }
 
-/** Our wording, with a title where it becomes a paragraph of its own. */
-function ourWords(clause: ReviewClause): string {
-  return clause.old === "" ? `${clause.title}. ${clause.wording}` : clause.wording;
-}
-
 interface EditorProps {
   clause: ReviewClause;
   draft: string;
@@ -136,7 +137,7 @@ function Editor({ clause, draft, onDraft, onSave, onCancel }: EditorProps) {
   const isNew = clause.old === "";
   return (
     <div className="editor">
-      <p className="where">{clause.change_where}</p>
+      <p className="where">{clause.target?.where}</p>
       <textarea
         aria-label={`New words for ${clause.title}`}
         // biome-ignore lint/a11y/noAutofocus: the reviewer asked for this field with the button
@@ -158,9 +159,11 @@ function Editor({ clause, draft, onDraft, onSave, onCancel }: EditorProps) {
         </button>
       </div>
       <div className="starts">
-        <button type="button" className="link" onClick={() => onDraft(ourWords(clause))}>
-          Use our wording
-        </button>
+        {clause.offer && (
+          <button type="button" className="link" onClick={() => onDraft(clause.offer)}>
+            Use our wording
+          </button>
+        )}
         {!isNew && (
           <button type="button" className="link" onClick={() => onDraft(clause.old)}>
             Use the contract’s words
@@ -173,8 +176,8 @@ function Editor({ clause, draft, onDraft, onSave, onCancel }: EditorProps) {
 
 const KEPT_LENGTH = 90;
 
-/** Cuts long unchanged words to what stands next to a change. The contract shows them in full. */
-function shortened(text: string, isFirst: boolean, isLast: boolean): string {
+/** Cuts long words of the contract to what stands next to a change. The text has them in full. */
+function shortened(text: string, isFirst = false, isLast = false): string {
   if (text.length <= 2 * KEPT_LENGTH) return text;
   const start = text.slice(0, KEPT_LENGTH).replace(/\S*$/, "");
   const end = text.slice(-KEPT_LENGTH).replace(/^\S*/, "");
@@ -193,7 +196,8 @@ function Change({ edit }: { edit: ReviewEdit }) {
         {edit.segments.map((segment, index) => {
           const key = start;
           start += segment.text.length + 1;
-          if (segment.kind === "deleted") return <del key={key}>{segment.text}</del>;
+          // the new words have to be in sight, also behind a long passage that is struck
+          if (segment.kind === "deleted") return <del key={key}>{shortened(segment.text)}</del>;
           if (segment.kind === "inserted") return <ins key={key}>{segment.text}</ins>;
           const isLast = index === edit.segments.length - 1;
           return <span key={key}>{shortened(segment.text, index === 0, isLast)}</span>;
