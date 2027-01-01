@@ -69,14 +69,19 @@ has reviewed.
 ## Run it
 
 It needs [uv](https://docs.astral.sh/uv/), Node 22 or newer, and the clause model: a folder with
-`bundle.json` and a model file of 1 GB. The
+`bundle.json` and a model file of 1 GB. It is on
+[Hugging Face](https://huggingface.co/tirbor/contract-clause-finder). The
 [training repository](https://github.com/TirthBorasaniya/llm-post-training-platform) builds it with
-`make contracts-demo-build`. It is not published yet.
+`make contracts-demo-build`.
 
 ```bash
 make setup
-MERIDIAN_CLAUSE_MODEL=<folder> make contracts   # builds the screen and serves it on port 8010
+uv run --frozen hf download tirbor/contract-clause-finder --local-dir models/clause-model
+make contracts   # builds the screen and serves it on port 8010
 ```
+
+The model is looked for in `models/clause-model`, or in the folder that `MERIDIAN_CLAUSE_MODEL`
+names. It is used only when its checksum is the one in `bundle.json`.
 
 Reading a contract takes minutes on a laptop, and clauses appear as they are found. Without the
 model, a contract is shown and nothing is checked. Uploads, answers, and decisions are in

@@ -60,18 +60,26 @@ right whose right a passage states, and whether a suggestion is a good one.
 - **Some files do not work.** Scans, old `.doc` files, and files with a password cannot be read. A PDF
   can be reviewed, but it gets no file with changes.
 - **No test opens the result in Microsoft Word.** The tests read the file with their own reader.
-- **The clause model is not published yet.** To review your own contracts, you have to build it first.
 - **It is for one person on one computer.** There is no login.
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/), Node 22 or newer, and the clause model (1 GB), which the
-[training repository](https://github.com/TirthBorasaniya/llm-post-training-platform) builds.
+You need [uv](https://docs.astral.sh/uv/) and Node 22 or newer. The second command downloads the
+[clause model](https://huggingface.co/tirbor/contract-clause-finder) from Hugging Face. It is 1 GB,
+and you need no account.
 
 ```bash
 make setup
-MERIDIAN_CLAUSE_MODEL=<folder> make contracts   # serves the review on http://localhost:8010
+uv run --frozen hf download tirbor/contract-clause-finder --local-dir models/clause-model
+make contracts
 ```
+
+Then open http://localhost:8010 and review a contract:
+
+1. Upload a Word file or a PDF. Reading it can take minutes, and clauses appear as they are found.
+2. Check the names after "We are" and "They are". The suggestions depend on them.
+3. Accept, change, or reject each suggestion.
+4. Download the Word file with your changes.
 
 ## How it is built
 
@@ -124,3 +132,8 @@ RedlineBench by `crosbylegal` on Hugging Face. The questions about papers are fr
 Institute for AI. All three are under CC BY 4.0. Only the demo contract is stored here, in
 `web/demo/review.json`, and its text is unchanged. The arXiv papers keep the licenses of their authors
 and are never committed.
+
+The clause model was trained in
+[llm-post-training-platform](https://github.com/TirthBorasaniya/llm-post-training-platform) from
+Qwen2.5-1.5B-Instruct. It is under the
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) and is not stored here.
